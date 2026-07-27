@@ -4,6 +4,9 @@ const nodeTypeStepNames: Record<NodeType, string> = {
   INITIAL: "initial",
   MANUAL_TRIGGER: "manual-trigger",
   HTTP_REQUIST: "http-request",
+  AI_TEXT_GENERATION: "ai-text-generation",
+  SEND_TELEGRAM_MESSAGE: "send-telegram-message",
+  TELEGRAM_TRIGGER: "telegram-trigger",
   googleFormsTrigger: "google-forms-trigger",
 };
 

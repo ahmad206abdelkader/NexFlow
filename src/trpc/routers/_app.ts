@@ -1,10 +1,16 @@
+import { credentialsRouter } from "@/features/credentials/server/router";
+import { executionsRouter } from "@/features/executions/history/server/router";
+import { telegramWebhooksRouter } from "@/features/telegram/server/router";
 import { googleFormsWebhooksRouter } from "@/features/triggers/google-forms/server/router";
 import { workflowsRouter } from "@/features/workflow/server/routers";
 import { createTRPCRouter } from "../init";
 
 export const appRouter = createTRPCRouter({
+  credentials: credentialsRouter,
+  executions: executionsRouter,
   workflows: workflowsRouter,
   googleFormsWebhooks: googleFormsWebhooksRouter,
+  telegramWebhooks: telegramWebhooksRouter,
 });
 
 // export type definition of API

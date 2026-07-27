@@ -1,5 +1,6 @@
 import { realtime } from "inngest/realtime";
 import { z } from "zod";
+import type { NodeType } from "@/generated/prisma";
 
 export const executionStatuses = [
   "PENDING",
@@ -92,6 +93,14 @@ export const sanitizeRealtimeOutput = (output: unknown) => {
     ),
   };
 };
+
+export const sanitizeNodeRealtimeOutput = (
+  nodeType: NodeType,
+  output: unknown,
+) =>
+  nodeType === "TELEGRAM_TRIGGER" || nodeType === "googleFormsTrigger"
+    ? undefined
+    : sanitizeRealtimeOutput(output);
 
 export type ExecutionStatusEvent = z.infer<typeof executionStatusEventSchema>;
 export type NodeStatusEvent = z.infer<typeof nodeStatusEventSchema>;

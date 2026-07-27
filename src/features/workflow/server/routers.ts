@@ -5,6 +5,11 @@ import { generateSlug } from "random-word-slugs";
 import z from "zod";
 import { PAGINATION } from "@/config/constants";
 import { isTriggerNodeType } from "@/config/node-types";
+import { aiTextGenerationNodeDataSchema } from "@/features/executions/ai-text-generation/schema";
+import {
+  sendTelegramMessageNodeDataSchema,
+  telegramTriggerNodeDataSchema,
+} from "@/features/telegram/schema";
 import {
   NodeType,
   type Prisma,
@@ -106,6 +111,87 @@ export const workflowsRouter = createTRPCRouter({
       where: { id, userId: ctx.auth.user.id },
     });
 
+    const normalizedNodes = nodes.map((node) => {
+      const schema =
+        node.type === NodeType.AI_TEXT_GENERATION
+          ? aiTextGenerationNodeDataSchema
+          : node.type === NodeType.TELEGRAM_TRIGGER
+            ? telegramTriggerNodeDataSchema
+            : node.type === NodeType.SEND_TELEGRAM_MESSAGE
+              ? sendTelegramMessageNodeDataSchema
+              : null;
+      if (!schema) {
+        return node;
+      }
+
+      const parsed = schema.safeParse(node.data ?? {});
+      if (!parsed.success) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message:
+            parsed.error.issues[0]?.message ??
+            "Workflow node settings are invalid.",
+        });
+      }
+      return { ...node, data: parsed.data };
+    });
+
+    const variableNames = new Set<string>();
+    for (const node of normalizedNodes) {
+      const data =
+        typeof node.data === "object" &&
+        node.data !== null &&
+        !Array.isArray(node.data)
+          ? node.data
+          : null;
+      const variableName =
+        typeof data?.variableName === "string"
+          ? data.variableName.trim()
+          : undefined;
+      if (!variableName) {
+        continue;
+      }
+      if (variableNames.has(variableName)) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: `Workflow variable "${variableName}" must be unique.`,
+        });
+      }
+      variableNames.add(variableName);
+    }
+
+    const telegramCredentialIds = [
+      ...new Set(
+        normalizedNodes.flatMap((node) => {
+          if (
+            node.type !== NodeType.TELEGRAM_TRIGGER &&
+            node.type !== NodeType.SEND_TELEGRAM_MESSAGE
+          ) {
+            return [];
+          }
+          const data = node.data as { credentialId?: unknown };
+          return typeof data.credentialId === "string"
+            ? [data.credentialId]
+            : [];
+        }),
+      ),
+    ];
+    if (telegramCredentialIds.length > 0) {
+      const ownedCredentials = await prisma.credential.count({
+        where: {
+          id: { in: telegramCredentialIds },
+          userId: ctx.auth.user.id,
+          provider: "TELEGRAM_BOT",
+        },
+      });
+      if (ownedCredentials !== telegramCredentialIds.length) {
+        throw new TRPCError({
+          code: "BAD_REQUEST",
+          message: "A selected Telegram credential is unavailable.",
+        });
+      }
+    }
+
     return await prisma.$transaction(async (tx) => {
       //delete existing nodes and connections
       await tx.node.deleteMany({
@@ -115,7 +201,7 @@ export const workflowsRouter = createTRPCRouter({
       // create nodes
 
       await tx.node.createMany({
-        data: nodes.map((node) => ({
+        data: normalizedNodes.map((node) => ({
           id: node.id,
           workflowId: id,
           name: node.type,
@@ -135,7 +221,7 @@ export const workflowsRouter = createTRPCRouter({
         })),
       });
 
-      const googleFormsTriggerNodeIds = nodes
+      const googleFormsTriggerNodeIds = normalizedNodes
         .filter((node) => node.type === NodeType.googleFormsTrigger)
         .map((node) => node.id);
 
@@ -148,6 +234,39 @@ export const workflowsRouter = createTRPCRouter({
         },
         data: { enabled: false },
       });
+
+      const telegramTriggers = normalizedNodes.flatMap((node) => {
+        if (node.type !== NodeType.TELEGRAM_TRIGGER) {
+          return [];
+        }
+        const credentialId = (node.data as { credentialId?: unknown })
+          .credentialId;
+        return typeof credentialId === "string"
+          ? [{ nodeId: node.id, credentialId }]
+          : [];
+      });
+      await tx.telegramWebhook.updateMany({
+        where: {
+          workflowId: id,
+          userId: ctx.auth.user.id,
+          enabled: true,
+          triggerNodeId: {
+            notIn: telegramTriggers.map((trigger) => trigger.nodeId),
+          },
+        },
+        data: { enabled: false },
+      });
+      for (const trigger of telegramTriggers) {
+        await tx.telegramWebhook.updateMany({
+          where: {
+            workflowId: id,
+            userId: ctx.auth.user.id,
+            triggerNodeId: trigger.nodeId,
+            credentialId: { not: trigger.credentialId },
+          },
+          data: { enabled: false },
+        });
+      }
 
       return tx.workflow.update({
         where: { id },

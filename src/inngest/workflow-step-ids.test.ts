@@ -14,11 +14,26 @@ describe("workflow step IDs", () => {
       "execute:http-request:http-1",
     );
     assert.equal(
+      workflowStepIds.nodeExecute("ai-1", NodeType.AI_TEXT_GENERATION),
+      "execute:ai-text-generation:ai-1",
+    );
+    assert.equal(
       workflowStepIds.nodeExecute(
         "google-trigger",
         NodeType.googleFormsTrigger,
       ),
       "execute:google-forms-trigger:google-trigger",
+    );
+    assert.equal(
+      workflowStepIds.nodeExecute(
+        "telegram-trigger",
+        NodeType.TELEGRAM_TRIGGER,
+      ),
+      "execute:telegram-trigger:telegram-trigger",
+    );
+    assert.equal(
+      workflowStepIds.nodeExecute("send-1", NodeType.SEND_TELEGRAM_MESSAGE),
+      "execute:send-telegram-message:send-1",
     );
     assert.notEqual(
       workflowStepIds.nodeExecute("http-1", NodeType.HTTP_REQUIST),

@@ -10,7 +10,7 @@
     "lint": "biome check",
     "format": "biome format --write",
     "inngest:dev": "inngest-cli dev",
-    "dev:all": "node scripts/dev-public.mjs --all"
+    "dev:all": "node scripts/dev-public.mjs --mprocs"
   },
   "dependencies": {
     "@ai-sdk/anthropic": "^2.0.0",

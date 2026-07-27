@@ -1,3 +1,7 @@
+import { executeAiTextGeneration } from "@/features/executions/ai-text-generation/server/executor";
+import type { NormalizedTelegramMessage } from "@/features/telegram/schema";
+import { executeSendTelegramMessage } from "@/features/telegram/server/send-message-executor";
+import { executeTelegramTrigger } from "@/features/telegram/server/trigger-executor";
 import type { GoogleFormsWebhookPayload } from "@/features/triggers/google-forms/schema";
 import { executeGoogleFormsTrigger } from "@/features/triggers/google-forms/server/executor";
 import { NodeType, type Prisma } from "@/generated/prisma";
@@ -19,6 +23,7 @@ export type NodeExecutorResult = Record<string, Prisma.JsonValue>;
 export type NodeExecutorContext = {
   node: ExecutorNode;
   executionId?: string;
+  userId?: string;
   upstreamResults: ReadonlyArray<{
     nodeId: string;
     nodeName?: string;
@@ -26,7 +31,7 @@ export type NodeExecutorContext = {
     result: NodeExecutorResult;
   }>;
   variableDefinitions: ReadonlyArray<TemplateVariableDefinition>;
-  triggerInput?: GoogleFormsWebhookPayload;
+  triggerInput?: GoogleFormsWebhookPayload | NormalizedTelegramMessage;
 };
 
 export type NodeExecutor = (
@@ -99,6 +104,9 @@ export const workflowExecutorRegistry = new ExecutorRegistry()
     status: "triggered",
   }))
   .register(NodeType.googleFormsTrigger, executeGoogleFormsTrigger)
+  .register(NodeType.TELEGRAM_TRIGGER, executeTelegramTrigger)
+  .register(NodeType.AI_TEXT_GENERATION, executeAiTextGeneration)
+  .register(NodeType.SEND_TELEGRAM_MESSAGE, executeSendTelegramMessage)
   .register(
     NodeType.HTTP_REQUIST,
     async ({ node, executionId, upstreamResults, variableDefinitions }) => {

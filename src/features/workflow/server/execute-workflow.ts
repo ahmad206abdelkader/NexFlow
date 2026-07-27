@@ -1,5 +1,7 @@
 import { TRPCError } from "@trpc/server";
 import { isTriggerNodeType } from "@/config/node-types";
+import { sanitizeExecutionError } from "@/features/executions/history/lib/presentation";
+import type { NormalizedTelegramMessage } from "@/features/telegram/schema";
 import type { GoogleFormsWebhookPayload } from "@/features/triggers/google-forms/schema";
 import type { NodeType, Prisma } from "@/generated/prisma";
 import {
@@ -36,8 +38,9 @@ export type WorkflowNodeExecutionContext = Pick<
 
 type ExecuteWorkflowGraphOptions = {
   executionId?: string;
+  userId?: string;
   triggerNodeId?: string;
-  triggerInput?: GoogleFormsWebhookPayload;
+  triggerInput?: GoogleFormsWebhookPayload | NormalizedTelegramMessage;
   executeTrigger?: (
     node: WorkflowGraph["nodes"][number],
     execute: () => Promise<WorkflowNodeResult>,
@@ -101,11 +104,15 @@ export const createWorkflowExecutionPlan = (
 
 export const getWorkflowExecutionErrorMessage = (error: unknown) => {
   if (error instanceof TemplateResolutionError) {
-    return error.message.trim().slice(0, 500);
+    return (
+      sanitizeExecutionError(error.message) ?? "Workflow execution failed."
+    );
   }
 
   if (error instanceof TRPCError && error.message.trim()) {
-    return error.message.trim().slice(0, 500);
+    return (
+      sanitizeExecutionError(error.message) ?? "Workflow execution failed."
+    );
   }
 
   if (error instanceof Error) {
@@ -114,11 +121,14 @@ export const getWorkflowExecutionErrorMessage = (error: unknown) => {
       "The workflow",
       "Workflow ",
       "HTTP Request node",
+      "AI Text Generation node",
       "Google Forms trigger",
+      "Telegram Trigger",
+      "Send Telegram Message node",
     ];
 
     if (safePrefixes.some((prefix) => message.startsWith(prefix))) {
-      return message.slice(0, 500);
+      return sanitizeExecutionError(message) ?? "Workflow execution failed.";
     }
   }
 
@@ -168,6 +178,7 @@ export const executeWorkflowGraph = async (
     triggerExecutor({
       node: trigger,
       executionId: options.executionId,
+      userId: options.userId,
       upstreamResults: [],
       variableDefinitions,
       triggerInput: options.triggerInput,
@@ -262,6 +273,7 @@ export const executeWorkflowGraph = async (
         executor({
           node,
           executionId: options.executionId,
+          userId: options.userId,
           upstreamResults,
           variableDefinitions,
         }),

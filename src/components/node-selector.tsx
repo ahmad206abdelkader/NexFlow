@@ -2,7 +2,13 @@
 
 import { createId } from "@paralleldrive/cuid2";
 import { useReactFlow } from "@xyflow/react";
-import { GlobeIcon, MousePointerIcon } from "lucide-react";
+import {
+  BotIcon,
+  GlobeIcon,
+  MousePointerIcon,
+  SendIcon,
+  SparklesIcon,
+} from "lucide-react";
 import Image from "next/image";
 import { useCallback } from "react";
 import { toast } from "sonner";
@@ -26,6 +32,13 @@ export type NodeTypeOption = {
 };
 const triggerNodes: NodeTypeOption[] = [
   {
+    type: NodeType.TELEGRAM_TRIGGER,
+    label: "Telegram Trigger",
+    description:
+      "Start the workflow when the Telegram bot receives a text message",
+    icon: BotIcon,
+  },
+  {
     type: NodeType.MANUAL_TRIGGER,
     label: "Trigger manually",
     description:
@@ -41,6 +54,18 @@ const triggerNodes: NodeTypeOption[] = [
 ];
 
 const executionNodes: NodeTypeOption[] = [
+  {
+    type: NodeType.SEND_TELEGRAM_MESSAGE,
+    label: "Send Telegram Message",
+    description: "Send a text message using a Telegram bot",
+    icon: SendIcon,
+  },
+  {
+    type: NodeType.AI_TEXT_GENERATION,
+    label: "AI Text Generation",
+    description: "Generate a text response using AI",
+    icon: SparklesIcon,
+  },
   {
     type: NodeType.HTTP_REQUIST,
     label: "HTTP Request",

@@ -1,6 +1,10 @@
 procs:
- inngest:
-  cmd: ["npm","run", "inngest:dev"]
-
- next:
-  cmd: ["npm", "run", "dev"] 
+  Next.js:
+    cmd: ["node", "scripts/dev-public.mjs", "--next-worker"]
+    stop: SIGINT
+  Inngest:
+    cmd: ["node", "scripts/dev-public.mjs", "--inngest-worker"]
+    stop: SIGINT
+  Cloudflare:
+    cmd: ["node", "scripts/dev-public.mjs", "--tunnel-worker"]
+    stop: SIGINT

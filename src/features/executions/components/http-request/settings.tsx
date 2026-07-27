@@ -36,6 +36,7 @@ interface HttpRequestSettingsProps {
   data: HttpRequestNodeData;
   open: boolean;
   onOpenChange: (open: boolean) => void;
+  onSave?: (data: HttpRequestNodeData) => Promise<void>;
   executionError?: string | null;
 }
 
@@ -164,6 +165,7 @@ export const HttpRequestSettings = ({
   data,
   open,
   onOpenChange,
+  onSave,
   executionError,
 }: HttpRequestSettingsProps) => {
   const { updateNodeData } = useReactFlow();
@@ -171,11 +173,14 @@ export const HttpRequestSettings = ({
     createDraft(data),
   );
   const [validationError, setValidationError] = useState<string | null>(null);
+  const [saveError, setSaveError] = useState<string | null>(null);
+  const [isSaving, setIsSaving] = useState(false);
 
   useEffect(() => {
     if (open) {
       setDraft(createDraft(data));
       setValidationError(null);
+      setSaveError(null);
     }
   }, [data, open]);
 
@@ -185,27 +190,40 @@ export const HttpRequestSettings = ({
 
   const updateDraft = (updates: Partial<HttpRequestNodeData>) => {
     setValidationError(null);
+    setSaveError(null);
     setDraft((current) => ({ ...current, ...updates }));
   };
 
-  const handleSave = () => {
+  const handleSave = async () => {
     const error = getValidationError(draft);
     if (error) {
       setValidationError(error);
       return;
     }
 
-    updateNodeData(
-      nodeId,
-      {
-        ...draft,
-        variableName: draft.variableName?.trim(),
-        method,
-        endpoint: draft.endpoint?.trim(),
-      },
-      { replace: true },
-    );
-    onOpenChange(false);
+    const savedData = {
+      ...draft,
+      variableName: draft.variableName?.trim(),
+      method,
+      endpoint: draft.endpoint?.trim(),
+    };
+
+    setIsSaving(true);
+    setSaveError(null);
+
+    try {
+      await onSave?.(savedData);
+      updateNodeData(nodeId, savedData, { replace: true });
+      onOpenChange(false);
+    } catch (saveFailure) {
+      setSaveError(
+        saveFailure instanceof Error && saveFailure.message.trim()
+          ? saveFailure.message
+          : "The HTTP Request settings could not be saved.",
+      );
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -233,6 +251,14 @@ export const HttpRequestSettings = ({
               className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
             >
               {validationError}
+            </div>
+          )}
+          {saveError && (
+            <div
+              role="alert"
+              className="rounded-md border border-destructive/40 bg-destructive/10 px-3 py-2 text-sm text-destructive"
+            >
+              {saveError}
             </div>
           )}
           <div className="flex flex-col gap-2">
@@ -316,8 +342,13 @@ export const HttpRequestSettings = ({
         </div>
 
         <SheetFooter className="border-t bg-background px-6 py-4">
-          <Button type="button" className="w-full" onClick={handleSave}>
-            Save
+          <Button
+            type="button"
+            className="w-full"
+            disabled={isSaving}
+            onClick={() => void handleSave()}
+          >
+            {isSaving ? "Saving..." : "Save"}
           </Button>
         </SheetFooter>
       </SheetContent>

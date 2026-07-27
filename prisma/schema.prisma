@@ -27,8 +27,30 @@ model User {
   workflows           Workflow[]
   executions          WorkflowExecution[]
   googleFormsWebhooks GoogleFormsWebhook[]
+  telegramWebhooks    TelegramWebhook[]
+  credentials         Credential[]
 
   @@map("user")
+}
+
+enum CredentialProvider {
+  GEMINI
+  TELEGRAM_BOT
+}
+
+model Credential {
+  id                   String             @id @default(cuid())
+  name                 String
+  provider             CredentialProvider
+  encryptedSecret      String
+  encryptionKeyVersion Int
+  userId               String
+  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  telegramWebhooks     TelegramWebhook[]
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+
+  @@index([userId, createdAt])
 }
 
 model Session {
@@ -87,6 +109,7 @@ model Workflow {
   connections         Connection[]
   executions          WorkflowExecution[]
   googleFormsWebhooks GoogleFormsWebhook[]
+  telegramWebhooks    TelegramWebhook[]
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -96,6 +119,9 @@ enum NodeType {
   INITIAL
   MANUAL_TRIGGER
   HTTP_REQUIST
+  AI_TEXT_GENERATION
+  SEND_TELEGRAM_MESSAGE
+  TELEGRAM_TRIGGER
   googleFormsTrigger
 }
 
@@ -171,9 +197,70 @@ model WorkflowExecution {
 
   googleFormsEventId String?                  @unique
   googleFormsEvent   GoogleFormsWebhookEvent? @relation(fields: [googleFormsEventId], references: [id], onDelete: SetNull)
+  telegramUpdateId   String?                  @unique
+  telegramUpdate     TelegramWebhookUpdate?   @relation(fields: [telegramUpdateId], references: [id], onDelete: SetNull)
 
   @@index([workflowId, createdAt])
   @@index([userId, createdAt])
+}
+
+model TelegramWebhook {
+  id         String  @id @default(cuid())
+  publicId   String  @unique
+  secretHash String
+  enabled    Boolean @default(false)
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  triggerNodeId String
+
+  credentialId String
+  credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  lastRegisteredUrl  String?
+  botId              String?
+  botUsername        String?
+  botFirstName       String?
+  pendingUpdateCount Int       @default(0)
+  lastErrorMessage   String?
+  lastReceivedAt     DateTime?
+  createdAt          DateTime  @default(now())
+  updatedAt          DateTime  @updatedAt
+
+  updates TelegramWebhookUpdate[]
+
+  @@unique([workflowId, triggerNodeId])
+  @@index([userId, workflowId])
+  @@index([credentialId])
+}
+
+model TelegramWebhookUpdate {
+  id String @id @default(cuid())
+
+  telegramWebhookId String
+  telegramWebhook   TelegramWebhook @relation(fields: [telegramWebhookId], references: [id], onDelete: Cascade)
+
+  updateId            String
+  payload             Json
+  payloadHash         String
+  inngestEventId      String    @unique
+  lastAttemptAt       DateTime?
+  queuedAt            DateTime?
+  processingStartedAt DateTime?
+  completedAt         DateTime?
+  failedAt            DateTime?
+  errorCode           String?
+  createdAt           DateTime  @default(now())
+  updatedAt           DateTime  @updatedAt
+
+  execution WorkflowExecution?
+
+  @@unique([telegramWebhookId, updateId])
+  @@index([telegramWebhookId, createdAt])
 }
 
 model GoogleFormsWebhook {

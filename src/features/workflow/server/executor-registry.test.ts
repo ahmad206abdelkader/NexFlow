@@ -50,7 +50,20 @@ describe("ExecutorRegistry", () => {
     );
     assert.equal(workflowExecutorRegistry.has(NodeType.HTTP_REQUIST), true);
     assert.equal(
+      workflowExecutorRegistry.has(NodeType.AI_TEXT_GENERATION),
+      true,
+    );
+    assert.equal(workflowExecutorRegistry.has(NodeType.TELEGRAM_TRIGGER), true);
+    assert.equal(
+      workflowExecutorRegistry.has(NodeType.SEND_TELEGRAM_MESSAGE),
+      true,
+    );
+    assert.equal(
       typeof workflowExecutorRegistry.resolve(NodeType.HTTP_REQUIST),
+      "function",
+    );
+    assert.equal(
+      typeof workflowExecutorRegistry.resolve(NodeType.AI_TEXT_GENERATION),
       "function",
     );
 
@@ -70,6 +83,41 @@ describe("ExecutorRegistry", () => {
       triggerNodeId: "trigger",
       status: "triggered",
     });
+  });
+
+  it("normalizes Telegram Trigger input without credentials", async () => {
+    const triggerInput = {
+      updateId: "101",
+      message: {
+        id: 7,
+        text: "كيف حالك؟",
+        date: 1,
+        chat: {
+          id: "987",
+          type: "private",
+          title: null,
+          username: null,
+          firstName: null,
+          lastName: null,
+        },
+        from: null,
+      },
+    };
+    const result = await workflowExecutorRegistry.resolve(
+      NodeType.TELEGRAM_TRIGGER,
+    )({
+      node: {
+        id: "telegram-trigger",
+        type: NodeType.TELEGRAM_TRIGGER,
+        data: { variableName: "telegram", credentialId: "credential-1" },
+      },
+      triggerInput,
+      upstreamResults: [],
+      variableDefinitions: [],
+    });
+
+    assert.deepEqual(result, triggerInput);
+    assert.equal(JSON.stringify(result).toLowerCase().includes("token"), false);
   });
 
   it("normalizes Google Forms trigger input under data", async () => {

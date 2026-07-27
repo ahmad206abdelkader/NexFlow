@@ -1,6 +1,7 @@
 import { createId } from "@paralleldrive/cuid2";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
+import { getPublicApplicationUrl } from "@/features/webhooks/server/public-application-url";
 import { NodeType } from "@/generated/prisma";
 import prisma from "@/lib/db";
 import { createTRPCRouter, ProtectedProcedure } from "@/trpc/init";
@@ -14,42 +15,7 @@ const webhookIdentitySchema = z.object({
   triggerNodeId: z.string().min(1),
 });
 
-export const getPublicApplicationUrl = () => {
-  const configuredUrl =
-    process.env.BETTER_AUTH_URL ??
-    (process.env.VERCEL_URL
-      ? `https://${process.env.VERCEL_URL}`
-      : undefined) ??
-    (process.env.NODE_ENV === "development"
-      ? "http://localhost:3000"
-      : undefined);
-
-  if (!configuredUrl) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "The application URL is not configured.",
-    });
-  }
-
-  let url: URL;
-  try {
-    url = new URL(configuredUrl);
-  } catch {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "The application URL is invalid.",
-    });
-  }
-
-  if (!["http:", "https:"].includes(url.protocol)) {
-    throw new TRPCError({
-      code: "INTERNAL_SERVER_ERROR",
-      message: "The application URL is invalid.",
-    });
-  }
-
-  return url.origin;
-};
+export { getPublicApplicationUrl };
 
 const toPublicConfiguration = (configuration: {
   publicId: string;

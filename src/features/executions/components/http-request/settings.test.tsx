@@ -31,30 +31,37 @@ type TestNode = Node<HttpRequestNodeData, "httpRequestTest">;
 const endpoint =
   "https://postman-echo.com/get?name={{googleForm.data.response.answers.name}}";
 
-const TestHttpRequestNode = ({ id, data }: NodeProps<TestNode>) => {
-  const [open, setOpen] = useState(false);
-  const description = data.endpoint
-    ? `${data.method || "GET"}: ${data.endpoint}`
-    : "Not configured";
+const createTestHttpRequestNode =
+  (onSave?: (data: HttpRequestNodeData) => Promise<void>) =>
+  ({ id, data }: NodeProps<TestNode>) => {
+    const [open, setOpen] = useState(false);
+    const description = data.endpoint
+      ? `${data.method || "GET"}: ${data.endpoint}`
+      : "Not configured";
 
-  return (
-    <>
-      <p>{description}</p>
-      <button type="button" onClick={() => setOpen(true)}>
-        Configure
-      </button>
-      <HttpRequestSettings
-        nodeId={id}
-        data={data}
-        open={open}
-        onOpenChange={setOpen}
-      />
-    </>
-  );
-};
+    return (
+      <>
+        <p>{description}</p>
+        <button type="button" onClick={() => setOpen(true)}>
+          Configure
+        </button>
+        <HttpRequestSettings
+          nodeId={id}
+          data={data}
+          open={open}
+          onOpenChange={setOpen}
+          onSave={onSave}
+        />
+      </>
+    );
+  };
 
-const renderFlow = (initialData: HttpRequestNodeData = {}) => {
+const renderFlow = (
+  initialData: HttpRequestNodeData = {},
+  onSave?: (data: HttpRequestNodeData) => Promise<void>,
+) => {
   let latestNodes: TestNode[] = [];
+  const TestHttpRequestNode = createTestHttpRequestNode(onSave);
 
   const Flow = () => {
     const [nodes, setNodes] = useState<TestNode[]>([
@@ -147,5 +154,44 @@ describe("HTTP Request settings", () => {
       (screen.getByLabelText("Endpoint URL") as HTMLInputElement).value,
       endpoint,
     );
+  });
+
+  it("persists normalized settings before updating the React Flow node", async () => {
+    let persistedData: HttpRequestNodeData | null = null;
+    let finishPersistence: (() => void) | undefined;
+    const persistencePending = new Promise<void>((resolve) => {
+      finishPersistence = resolve;
+    });
+
+    const { getLatestNodes } = renderFlow({}, async (data) => {
+      persistedData = data;
+      await persistencePending;
+    });
+
+    fireEvent.click(screen.getByText("Configure"));
+    fireEvent.change(screen.getByLabelText("Variable Name"), {
+      target: { value: " apiResult " },
+    });
+    fireEvent.change(screen.getByLabelText("Endpoint URL"), {
+      target: { value: ` ${endpoint} ` },
+    });
+    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+
+    await waitFor(() =>
+      assert.ok(screen.getByRole("button", { name: "Saving..." })),
+    );
+    assert.deepEqual(getLatestNodes()[0]?.data, {});
+    assert.deepEqual(persistedData, {
+      variableName: "apiResult",
+      method: "GET",
+      endpoint,
+      headers: [],
+      body: "",
+    });
+
+    finishPersistence?.();
+
+    await waitFor(() => assert.ok(screen.getByText(`GET: ${endpoint}`)));
+    assert.equal(screen.queryByRole("heading", { name: "HTTP Request" }), null);
   });
 });

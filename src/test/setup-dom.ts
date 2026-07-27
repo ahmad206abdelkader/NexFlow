@@ -7,6 +7,7 @@ const dom = new JSDOM("<!doctype html><html><body></body></html>", {
 
 const globals = {
   React,
+  self: dom.window,
   window: dom.window,
   document: dom.window.document,
   navigator: dom.window.navigator,

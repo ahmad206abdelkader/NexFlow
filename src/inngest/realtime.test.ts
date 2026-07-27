@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
   nodeStatusEventSchema,
+  sanitizeNodeRealtimeOutput,
   sanitizeRealtimeOutput,
   workflowExecutionChannel,
   workflowExecutionTopics,
@@ -53,6 +54,29 @@ describe("workflow execution realtime channel", () => {
 
     assert.equal(event.nodeType, "googleFormsTrigger");
     assert.equal(JSON.stringify(event).includes("webhookSecret"), false);
+  });
+
+  it("accepts Telegram lifecycle events without Bot Tokens or webhook payloads", () => {
+    const event = nodeStatusEventSchema.parse({
+      executionId: "execution-1",
+      workflowId: "workflow-1",
+      nodeId: "telegram-trigger",
+      nodeType: "TELEGRAM_TRIGGER",
+      status: "RUNNING",
+      timestamp: "2026-07-28T12:00:00.000Z",
+      sequence: 2,
+    });
+
+    assert.equal(event.nodeType, "TELEGRAM_TRIGGER");
+    assert.equal(JSON.stringify(event).toLowerCase().includes("token"), false);
+    assert.equal(JSON.stringify(event).includes("message"), false);
+    assert.equal(
+      sanitizeNodeRealtimeOutput("TELEGRAM_TRIGGER", {
+        updateId: "101",
+        message: { text: "private message" },
+      }),
+      undefined,
+    );
   });
 
   it("removes sensitive response headers from realtime output", () => {

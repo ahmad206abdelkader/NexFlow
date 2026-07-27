@@ -1,4 +1,8 @@
 import {
+  type NormalizedTelegramMessage,
+  normalizedTelegramMessageSchema,
+} from "@/features/telegram/schema";
+import {
   type GoogleFormsWebhookPayload,
   googleFormsWebhookPayloadSchema,
 } from "@/features/triggers/google-forms/schema";
@@ -15,11 +19,13 @@ import {
   GOOGLE_FORMS_RESPONSE_SUBMITTED_EVENT,
   googleFormsResponseSubmittedEvent,
   inngest,
+  TELEGRAM_UPDATE_RECEIVED_EVENT,
+  telegramUpdateReceivedEvent,
   workflowExecutionRequestedEvent,
 } from "./client";
 import {
   type NodeStatusEvent,
-  sanitizeRealtimeOutput,
+  sanitizeNodeRealtimeOutput,
   workflowExecutionChannel,
 } from "./realtime";
 import { workflowStepIds } from "./workflow-step-ids";
@@ -41,8 +47,20 @@ const nodeFailureCode = (error: unknown, message: string) => {
     return "HTTP_REQUEST_FAILED";
   }
 
+  if (message.startsWith("AI Text Generation node")) {
+    return "AI_TEXT_GENERATION_FAILED";
+  }
+
   if (message.startsWith("Google Forms trigger")) {
     return "GOOGLE_FORMS_TRIGGER_EXECUTION_FAILED";
+  }
+
+  if (message.startsWith("Telegram Trigger")) {
+    return "TELEGRAM_TRIGGER_EXECUTION_FAILED";
+  }
+
+  if (message.startsWith("Send Telegram Message node")) {
+    return "SEND_TELEGRAM_MESSAGE_FAILED";
   }
 
   return "NODE_EXECUTION_FAILED";
@@ -86,6 +104,7 @@ export const executeWorkflow = inngest.createFunction(
     triggers: [
       workflowExecutionRequestedEvent,
       googleFormsResponseSubmittedEvent,
+      telegramUpdateReceivedEvent,
     ],
     idempotency: "event.id",
     concurrency: {
@@ -125,6 +144,32 @@ export const executeWorkflow = inngest.createFunction(
             userId: delivery.execution.userId,
           };
         }
+      } else if (originalEvent.name === TELEGRAM_UPDATE_RECEIVED_EVENT) {
+        const originalData = originalEvent.data as { deliveryId: string };
+        const delivery = await prisma.telegramWebhookUpdate.findUnique({
+          where: { id: originalData.deliveryId },
+          select: {
+            execution: {
+              select: { id: true, workflowId: true, userId: true },
+            },
+          },
+        });
+
+        await prisma.telegramWebhookUpdate.updateMany({
+          where: { id: originalData.deliveryId },
+          data: {
+            failedAt: new Date(),
+            errorCode: "TELEGRAM_TRIGGER_EXECUTION_FAILED",
+          },
+        });
+
+        if (delivery?.execution) {
+          executionIdentity = {
+            executionId: delivery.execution.id,
+            workflowId: delivery.execution.workflowId,
+            userId: delivery.execution.userId,
+          };
+        }
       } else {
         executionIdentity = originalEvent.data as {
           executionId: string;
@@ -140,14 +185,14 @@ export const executeWorkflow = inngest.createFunction(
       const { executionId, workflowId, userId } = executionIdentity;
       const errorMessage = getWorkflowExecutionErrorMessage(error);
       const completedAt = new Date();
-      const runningNodes = await prisma.nodeExecution.findMany({
-        where: { executionId, status: "RUNNING" },
+      const activeNodes = await prisma.nodeExecution.findMany({
+        where: { executionId, status: { in: ["PENDING", "RUNNING"] } },
         select: { nodeId: true },
       });
       const workflowNodes = await prisma.node.findMany({
         where: {
           workflowId,
-          id: { in: runningNodes.map(({ nodeId }) => nodeId) },
+          id: { in: activeNodes.map(({ nodeId }) => nodeId) },
         },
         select: { id: true, name: true, type: true },
       });
@@ -168,7 +213,10 @@ export const executeWorkflow = inngest.createFunction(
           },
         }),
         prisma.nodeExecution.updateMany({
-          where: { executionId, status: "RUNNING" },
+          where: {
+            executionId,
+            status: { in: ["PENDING", "RUNNING"] },
+          },
           data: {
             status: "FAILED",
             error: errorMessage,
@@ -219,7 +267,10 @@ export const executeWorkflow = inngest.createFunction(
     },
   },
   async ({ attempt, event, maxAttempts, runId, step }) => {
-    let triggerInput: GoogleFormsWebhookPayload | undefined;
+    let triggerInput:
+      | GoogleFormsWebhookPayload
+      | NormalizedTelegramMessage
+      | undefined;
     let executionIdentity: {
       executionId: string;
       workflowId: string;
@@ -332,6 +383,105 @@ export const executeWorkflow = inngest.createFunction(
         form: event.data.form,
         response: event.data.response,
       });
+    } else if (event.name === TELEGRAM_UPDATE_RECEIVED_EVENT) {
+      const prepared = await step.run(
+        "prepare-telegram-execution",
+        async () => {
+          const delivery = await prisma.telegramWebhookUpdate.findUnique({
+            where: { id: event.data.deliveryId },
+            include: {
+              execution: true,
+              telegramWebhook: {
+                include: {
+                  credential: {
+                    select: { id: true, userId: true, provider: true },
+                  },
+                  workflow: { include: { nodes: true } },
+                },
+              },
+            },
+          });
+
+          if (
+            !delivery ||
+            delivery.telegramWebhook.workflowId !== event.data.workflowId ||
+            delivery.telegramWebhook.triggerNodeId !== event.data.triggerNodeId
+          ) {
+            throw new Error("Telegram trigger delivery was not found.");
+          }
+
+          const configuration = delivery.telegramWebhook;
+          const workflow = configuration.workflow;
+          const triggerNode = workflow.nodes.find(
+            (node) => node.id === configuration.triggerNodeId,
+          );
+          if (
+            !configuration.enabled ||
+            !workflow.isActive ||
+            workflow.userId !== configuration.userId ||
+            configuration.credential.userId !== configuration.userId ||
+            configuration.credential.provider !== "TELEGRAM_BOT"
+          ) {
+            throw new Error("Telegram Trigger is inactive.");
+          }
+          if (!triggerNode || triggerNode.type !== NodeType.TELEGRAM_TRIGGER) {
+            throw new Error("Telegram Trigger was not found.");
+          }
+
+          let execution = delivery.execution;
+          if (!execution) {
+            try {
+              execution = await prisma.workflowExecution.create({
+                data: {
+                  workflowId: workflow.id,
+                  userId: configuration.userId,
+                  triggerNodeId: configuration.triggerNodeId,
+                  telegramUpdateId: delivery.id,
+                  status: "PENDING",
+                },
+              });
+            } catch (error) {
+              if (
+                !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+                error.code !== "P2002"
+              ) {
+                throw error;
+              }
+              execution = await prisma.workflowExecution.findUnique({
+                where: { telegramUpdateId: delivery.id },
+              });
+              if (!execution) {
+                throw error;
+              }
+            }
+          }
+
+          await prisma.telegramWebhookUpdate.update({
+            where: { id: delivery.id },
+            data: {
+              processingStartedAt: new Date(),
+              failedAt: null,
+              errorCode: null,
+            },
+          });
+
+          return {
+            executionId: execution.id,
+            workflowId: workflow.id,
+            userId: configuration.userId,
+            triggerNodeId: configuration.triggerNodeId,
+            payload: delivery.payload,
+          };
+        },
+      );
+
+      executionIdentity = {
+        executionId: prepared.executionId,
+        workflowId: prepared.workflowId,
+        userId: prepared.userId,
+        triggerNodeId: prepared.triggerNodeId,
+      };
+      triggerInput = normalizedTelegramMessageSchema.parse(prepared.payload);
     } else {
       executionIdentity = event.data as {
         executionId: string;
@@ -608,7 +758,7 @@ export const executeWorkflow = inngest.createFunction(
             nodeType: node.type,
             nodeName: node.name,
             status: "SUCCESS",
-            output: sanitizeRealtimeOutput(nodeResult),
+            output: sanitizeNodeRealtimeOutput(node.type, nodeResult),
             timestamp: toIsoString(succeeded.updatedAt),
             sequence: 3,
           },
@@ -625,6 +775,7 @@ export const executeWorkflow = inngest.createFunction(
 
     const result = await executeWorkflowGraph(workflow, {
       executionId,
+      userId,
       triggerNodeId,
       triggerInput,
       executeTrigger: executeDurableNode,
@@ -664,6 +815,17 @@ export const executeWorkflow = inngest.createFunction(
     if (event.name === GOOGLE_FORMS_RESPONSE_SUBMITTED_EVENT) {
       await step.run("complete-google-forms-delivery", () =>
         prisma.googleFormsWebhookEvent.update({
+          where: { id: event.data.deliveryId },
+          data: {
+            completedAt: new Date(),
+            failedAt: null,
+            errorCode: null,
+          },
+        }),
+      );
+    } else if (event.name === TELEGRAM_UPDATE_RECEIVED_EVENT) {
+      await step.run("complete-telegram-delivery", () =>
+        prisma.telegramWebhookUpdate.update({
           where: { id: event.data.deliveryId },
           data: {
             completedAt: new Date(),

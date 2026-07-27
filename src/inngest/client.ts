@@ -1,11 +1,14 @@
 import { eventType, Inngest } from "inngest";
 import { z } from "zod";
+import { telegramUpdateReceivedEventSchema } from "@/features/telegram/schema";
 import { googleFormsResponseSubmittedEventSchema } from "@/features/triggers/google-forms/schema";
 
 export const WORKFLOW_EXECUTION_REQUESTED_EVENT =
   "workflow/execution.requested" as const;
 export const GOOGLE_FORMS_RESPONSE_SUBMITTED_EVENT =
   "google.forms.response.submitted" as const;
+export const TELEGRAM_UPDATE_RECEIVED_EVENT =
+  "telegram/update.received" as const;
 
 export const workflowExecutionRequestedEvent = eventType(
   WORKFLOW_EXECUTION_REQUESTED_EVENT,
@@ -22,6 +25,11 @@ export const workflowExecutionRequestedEvent = eventType(
 export const googleFormsResponseSubmittedEvent = eventType(
   GOOGLE_FORMS_RESPONSE_SUBMITTED_EVENT,
   { schema: googleFormsResponseSubmittedEventSchema },
+);
+
+export const telegramUpdateReceivedEvent = eventType(
+  TELEGRAM_UPDATE_RECEIVED_EVENT,
+  { schema: telegramUpdateReceivedEventSchema },
 );
 
 export const inngest = new Inngest({

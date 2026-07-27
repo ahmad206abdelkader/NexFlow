@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { EventEmitter } from "node:events";
 import { describe, it } from "node:test";
 import {
+  buildPublicDevelopmentEnvironment,
   PUBLIC_APPLICATION_URL_ENV,
   startPublicDevelopment,
+  stopManagedChild,
   TRUSTED_AUTH_ORIGINS_ENV,
   TUNNEL_TARGET,
+  waitForPublicDevelopmentUrl,
 } from "./dev-public.mjs";
 
 const makeChild = ({ streams = false } = {}) => {
@@ -74,6 +77,70 @@ const createHarness = ({
 };
 
 describe("public development launcher", () => {
+  it("waits for the tunnel worker to publish its per-run URL", async () => {
+    let attempts = 0;
+    const publicUrl = await waitForPublicDevelopmentUrl({
+      statePath: "/tmp/test-tunnel.json",
+      pollIntervalMs: 0,
+      readState: async () => {
+        attempts += 1;
+        if (attempts === 1) {
+          const error = new Error("not ready");
+          error.code = "ENOENT";
+          throw error;
+        }
+        return JSON.stringify({
+          publicUrl: "https://worker-test.trycloudflare.com",
+        });
+      },
+    });
+
+    assert.equal(publicUrl, "https://worker-test.trycloudflare.com");
+    assert.equal(attempts, 2);
+  });
+
+  it("builds the Next.js environment without replacing existing values", () => {
+    const environment = buildPublicDevelopmentEnvironment(
+      {
+        EXISTING_VALUE: "preserved",
+        [TRUSTED_AUTH_ORIGINS_ENV]: "https://existing.example",
+      },
+      "https://worker-test.trycloudflare.com",
+    );
+
+    assert.equal(environment.EXISTING_VALUE, "preserved");
+    assert.equal(
+      environment[PUBLIC_APPLICATION_URL_ENV],
+      "https://worker-test.trycloudflare.com",
+    );
+    assert.equal(
+      environment[TRUSTED_AUTH_ORIGINS_ENV],
+      "https://existing.example,https://worker-test.trycloudflare.com,http://localhost:3000,http://127.0.0.1:3000",
+    );
+  });
+
+  it("escalates shutdown for a process group that does not exit", async () => {
+    const child = makeChild();
+    child.pid = 4321;
+    const signals = [];
+
+    await stopManagedChild({
+      child,
+      platform: "linux",
+      killProcess: (pid, signal) => signals.push({ pid, signal }),
+      setTimer: (callback) => {
+        queueMicrotask(callback);
+        return 1;
+      },
+      clearTimer: () => {},
+    });
+
+    assert.deepEqual(signals, [
+      { pid: -4321, signal: "SIGTERM" },
+      { pid: -4321, signal: "SIGKILL" },
+    ]);
+  });
+
   it("starts cloudflared and passes its Quick Tunnel URL in BETTER_AUTH_URL", async () => {
     const harness = createHarness();
     const development = await startPublicDevelopment(harness.dependencies);
