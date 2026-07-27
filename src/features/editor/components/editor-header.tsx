@@ -30,6 +30,7 @@ import {
   reconcilePersistedExecution,
 } from "@/features/workflow/lib/reconcile-execution-state";
 import { NodeType } from "@/generated/prisma";
+import { claimWorkflowSaveSubmission } from "../lib/save-submission-guard";
 import { editorAtom, workflowExecutionAtom } from "../stores/atoms";
 
 const getEditorGraph = (editor: ReactFlowInstance) => {
@@ -61,22 +62,34 @@ export const EditorSaveButton = ({ workflowId }: { workflowId: string }) => {
   const editor = useAtomValue(editorAtom);
   const execution = useAtomValue(workflowExecutionAtom);
   const saveWorkflow = useUpdateWorkflow();
+  const inFlightRef = useRef(false);
 
   const handleSave = () => {
-    if (!editor) {
+    if (
+      !editor ||
+      !claimWorkflowSaveSubmission(inFlightRef, saveWorkflow.isPending)
+    ) {
       return;
     }
 
     const graph = getEditorGraph(editor);
 
     if (!graph) {
+      inFlightRef.current = false;
       return;
     }
 
-    saveWorkflow.mutate({
-      id: workflowId,
-      ...graph,
-    });
+    saveWorkflow.mutate(
+      {
+        id: workflowId,
+        ...graph,
+      },
+      {
+        onSettled: () => {
+          inFlightRef.current = false;
+        },
+      },
+    );
   };
 
   const executionIsRunning =

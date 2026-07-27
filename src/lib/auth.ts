@@ -1,6 +1,8 @@
 import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
+import { APIError } from "better-auth/api";
+import { settingsNameSchema } from "@/features/settings/schema";
 import prisma from "@/lib/db";
 import { polarClient } from "./polar";
 
@@ -15,6 +17,31 @@ export const auth = betterAuth({
   emailAndPassword: {
     enabled: true,
     autoSignIn: true,
+  },
+  databaseHooks: {
+    user: {
+      update: {
+        before: async (user) => {
+          if (user.name === undefined) {
+            return;
+          }
+
+          const name = settingsNameSchema.safeParse(user.name);
+          if (!name.success) {
+            throw new APIError("BAD_REQUEST", {
+              message: "Display name is invalid.",
+            });
+          }
+
+          return {
+            data: {
+              ...user,
+              name: name.data,
+            },
+          };
+        },
+      },
+    },
   },
   plugins: [
     polar({

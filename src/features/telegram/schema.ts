@@ -88,10 +88,19 @@ const variableNameSchema = z
     "Variable Name must start with a letter or underscore and contain only letters, numbers, and underscores.",
   );
 
-export const telegramTriggerNodeDataSchema = z.object({
-  variableName: variableNameSchema,
-  credentialId: z.string().min(1).nullable(),
-});
+export const telegramTriggerNodeDataSchema = z
+  .object({
+    variableName: variableNameSchema,
+    credentialId: z
+      .string()
+      .trim()
+      .min(1, "Telegram Trigger credential is required")
+      .nullable(),
+  })
+  .refine((data) => Boolean(data.credentialId), {
+    path: ["credentialId"],
+    message: "Telegram Trigger credential is required",
+  });
 
 export type TelegramTriggerNodeData = z.infer<
   typeof telegramTriggerNodeDataSchema
@@ -100,14 +109,18 @@ export type TelegramTriggerNodeData = z.infer<
 export const sendTelegramMessageNodeDataSchema = z
   .object({
     variableName: variableNameSchema,
-    credentialId: z.string().min(1).nullable(),
+    credentialId: z
+      .string()
+      .trim()
+      .min(1, "Send Telegram Message credential is required")
+      .nullable(),
     chatId: z.string().trim().min(1, "Chat ID is required.").max(256),
     text: z.string().trim().min(1, "Message is required.").max(100_000),
     disableNotification: z.boolean().default(false),
   })
   .refine((data) => Boolean(data.credentialId), {
     path: ["credentialId"],
-    message: "Telegram Credential is required.",
+    message: "Send Telegram Message credential is required",
   });
 
 export type SendTelegramMessageNodeData = z.infer<

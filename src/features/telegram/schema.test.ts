@@ -82,22 +82,26 @@ describe("Telegram update normalization", () => {
   });
 
   it("validates Telegram Trigger and Send Message settings", () => {
+    const missingTriggerCredential = telegramTriggerNodeDataSchema.safeParse({
+      variableName: "telegram",
+      credentialId: null,
+    });
+    assert.equal(missingTriggerCredential.success, false);
     assert.equal(
-      telegramTriggerNodeDataSchema.safeParse({
-        variableName: "invalid name",
-        credentialId: null,
-      }).success,
-      false,
+      missingTriggerCredential.error?.issues[0]?.message,
+      "Telegram Trigger credential is required",
     );
+    const missingSendCredential = sendTelegramMessageNodeDataSchema.safeParse({
+      variableName: "telegramMessage",
+      credentialId: null,
+      chatId: "{{telegram.message.chat.id}}",
+      text: "{{ai.text}}",
+      disableNotification: false,
+    });
+    assert.equal(missingSendCredential.success, false);
     assert.equal(
-      sendTelegramMessageNodeDataSchema.safeParse({
-        variableName: "telegramMessage",
-        credentialId: null,
-        chatId: "{{telegram.message.chat.id}}",
-        text: "{{ai.text}}",
-        disableNotification: false,
-      }).success,
-      false,
+      missingSendCredential.error?.issues[0]?.message,
+      "Send Telegram Message credential is required",
     );
     assert.equal(
       sendTelegramMessageNodeDataSchema.safeParse({
@@ -108,6 +112,35 @@ describe("Telegram update normalization", () => {
         disableNotification: false,
       }).success,
       false,
+    );
+  });
+
+  it("parses and returns only credential IDs for both Telegram nodes", () => {
+    assert.deepEqual(
+      telegramTriggerNodeDataSchema.parse({
+        variableName: "telegram",
+        credentialId: "credential-trigger",
+      }),
+      {
+        variableName: "telegram",
+        credentialId: "credential-trigger",
+      },
+    );
+    assert.deepEqual(
+      sendTelegramMessageNodeDataSchema.parse({
+        variableName: "telegramMessage",
+        credentialId: "credential-send",
+        chatId: "123",
+        text: "Hello",
+        disableNotification: false,
+      }),
+      {
+        variableName: "telegramMessage",
+        credentialId: "credential-send",
+        chatId: "123",
+        text: "Hello",
+        disableNotification: false,
+      },
     );
   });
 });

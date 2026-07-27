@@ -2,10 +2,8 @@
 
 import {
   CreditCardIcon,
-  FolderOpenIcon,
-  HistoryIcon,
-  KeyIcon,
   LogOutIcon,
+  SettingsIcon,
   StarIcon,
 } from "lucide-react";
 import Link from "next/link";
@@ -24,27 +22,19 @@ import {
 } from "@/components/ui/sidebar";
 import { useHasActiveSubscription } from "@/features/subscriptions/hooks/use-subscriptions";
 import { authClient } from "@/lib/auth-client";
+import {
+  accountNavigationOrder,
+  isSidebarItemActive,
+  mainNavigationItems,
+} from "./app-sidebar-navigation";
+
+const [settingsLabel, billingPortalLabel, signOutLabel] =
+  accountNavigationOrder;
 
 const menuItems = [
   {
     title: "Main",
-    items: [
-      {
-        title: "Workflows",
-        icon: FolderOpenIcon,
-        url: "/workflows",
-      },
-      {
-        title: "Credentials",
-        icon: KeyIcon,
-        url: "/credentials",
-      },
-      {
-        title: "Executions",
-        icon: HistoryIcon,
-        url: "/executions",
-      },
-    ],
+    items: mainNavigationItems,
   },
 ];
 
@@ -73,11 +63,7 @@ export const AppSidebar = () => {
                   <SidebarMenuItem key={item.title}>
                     <SidebarMenuButton
                       tooltip={item.title}
-                      isActive={
-                        item.url === "/"
-                          ? pathname === "/"
-                          : pathname?.startsWith(item.url) === true
-                      }
+                      isActive={isSidebarItemActive(pathname, item.url)}
                       asChild
                       className=" gap-x-4 h-10 px-4"
                     >
@@ -110,17 +96,30 @@ export const AppSidebar = () => {
 
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="Billing Portal"
+              tooltip={settingsLabel}
+              isActive={isSidebarItemActive(pathname, "/settings")}
+              asChild
               className="gap-4 h-10 px-4"
-              onClick={() => authClient.customer.portal()}
             >
-              <CreditCardIcon className="h-4 w-4" />
-              <span>Billing Portal</span>
+              <Link href="/settings" prefetch>
+                <SettingsIcon className="h-4 w-4" />
+                <span>{settingsLabel}</span>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>
             <SidebarMenuButton
-              tooltip="Sign out"
+              tooltip={billingPortalLabel}
+              className="gap-4 h-10 px-4"
+              onClick={() => authClient.customer.portal()}
+            >
+              <CreditCardIcon className="h-4 w-4" />
+              <span>{billingPortalLabel}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={signOutLabel}
               className="gap-4 h-10 px-4"
               onClick={() =>
                 authClient.signOut({
@@ -133,7 +132,7 @@ export const AppSidebar = () => {
               }
             >
               <LogOutIcon className="h-4 w-4" />
-              <span>Sign out</span>
+              <span>{signOutLabel}</span>
             </SidebarMenuButton>
           </SidebarMenuItem>
         </SidebarMenu>
