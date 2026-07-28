@@ -37,7 +37,7 @@ describe("AI Text Generation executor", () => {
           type: NodeType.AI_TEXT_GENERATION,
           data: {
             variableName: "generatedText",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             prompt: "Summarize: {{source.text}}",
             systemPrompt: "Be concise.",
           },
@@ -63,14 +63,14 @@ describe("AI Text Generation executor", () => {
     assert.equal(NodeType.AI_TEXT_GENERATION, "AI_TEXT_GENERATION");
     assert.equal(AI_TEXT_GENERATION_PROVIDER, "google");
     assert.deepEqual(received, {
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       prompt: "Summarize: A long source document.",
       systemPrompt: "Be concise.",
     });
     assert.deepEqual(result, {
       text: "A concise summary.",
       provider: "google",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       usage: {
         inputTokens: 12,
         outputTokens: 4,
@@ -89,7 +89,7 @@ describe("AI Text Generation executor", () => {
             type: NodeType.AI_TEXT_GENERATION,
             data: {
               variableName: "generatedText",
-              model: "gemini-2.5-flash",
+              model: "gemini-3.5-flash-lite",
               prompt: "Generate text.",
             },
           },
@@ -103,7 +103,67 @@ describe("AI Text Generation executor", () => {
       (error: unknown) =>
         error instanceof Error &&
         error.message ===
-          "AI Text Generation node ai-node could not generate a response.",
+          "AI Text Generation node ai-node: Could not generate a response.",
+    );
+  });
+
+  it("returns an actionable message when Gemini quota is exhausted", async () => {
+    await assert.rejects(
+      executeAiTextGenerationWithProvider(
+        {
+          node: {
+            id: "ai-node",
+            type: NodeType.AI_TEXT_GENERATION,
+            data: {
+              variableName: "generatedText",
+              model: "gemini-3.5-flash-lite",
+              prompt: "Generate text.",
+            },
+          },
+          upstreamResults: [],
+          variableDefinitions: [],
+        },
+        async () => {
+          throw new Error(
+            "You exceeded your current quota. API key: sensitive-value",
+          );
+        },
+      ),
+      (error: unknown) =>
+        error instanceof Error &&
+        !error.message.includes("sensitive-value") &&
+        error.message ===
+          "AI Text Generation node ai-node: Gemini quota exceeded. Retry later or check the API key's plan and billing.",
+    );
+  });
+
+  it("returns an actionable message when the selected model is unavailable", async () => {
+    await assert.rejects(
+      executeAiTextGenerationWithProvider(
+        {
+          node: {
+            id: "ai-node",
+            type: NodeType.AI_TEXT_GENERATION,
+            data: {
+              variableName: "generatedText",
+              model: "gemini-3.5-flash-lite",
+              prompt: "Generate text.",
+            },
+          },
+          upstreamResults: [],
+          variableDefinitions: [],
+        },
+        async () => {
+          throw new Error(
+            "This model is no longer available. API key: sensitive-value",
+          );
+        },
+      ),
+      (error: unknown) =>
+        error instanceof Error &&
+        !error.message.includes("sensitive-value") &&
+        error.message ===
+          "AI Text Generation node ai-node: The selected Gemini model is unavailable. Choose a current model.",
     );
   });
 
@@ -118,7 +178,7 @@ describe("AI Text Generation executor", () => {
           data: {
             credentialId: "credential-1",
             variableName: "generatedText",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             prompt: "Generate text.",
           },
         },
@@ -166,7 +226,7 @@ describe("AI Text Generation executor", () => {
           type: NodeType.AI_TEXT_GENERATION,
           data: {
             variableName: "generatedText",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             prompt: "Generate text.",
           },
         },
@@ -211,7 +271,7 @@ describe("AI Text Generation executor", () => {
             data: {
               credentialId: "credential-1",
               variableName: "generatedText",
-              model: "gemini-2.5-flash",
+              model: "gemini-3.5-flash-lite",
               prompt: "Generate text.",
             },
           },
@@ -230,7 +290,7 @@ describe("AI Text Generation executor", () => {
         error instanceof Error &&
         !error.message.includes(secret) &&
         error.message ===
-          "AI Text Generation node ai-node could not generate a response.",
+          "AI Text Generation node ai-node: Could not generate a response.",
     );
   });
 });

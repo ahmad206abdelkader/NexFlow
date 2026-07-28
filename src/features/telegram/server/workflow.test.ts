@@ -57,7 +57,7 @@ describe("Telegram → AI → Send Telegram Message workflow", () => {
           type: NodeType.AI_TEXT_GENERATION,
           data: {
             variableName: "ai",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             prompt:
               "Reply naturally and briefly to this Telegram message:\n\n{{telegram.message.text}}",
             systemPrompt: "",

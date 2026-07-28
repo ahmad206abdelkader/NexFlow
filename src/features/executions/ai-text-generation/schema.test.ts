@@ -15,7 +15,7 @@ describe("AI Text Generation node data", () => {
     });
 
     assert.equal(result.variableName, "generatedText");
-    assert.equal(result.model, "gemini-2.5-flash");
+    assert.equal(result.model, "gemini-3.5-flash-lite");
   });
 
   it("requires a valid output variable and non-empty prompt", () => {

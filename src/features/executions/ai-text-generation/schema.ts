@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 export const GEMINI_TEXT_MODELS = [
-  "gemini-2.5-flash",
-  "gemini-2.5-pro",
-  "gemini-2.5-flash-lite",
+  "gemini-3.5-flash-lite",
+  "gemini-3.6-flash",
+  "gemini-3.5-flash",
 ] as const;
 
 export type GeminiTextModel = (typeof GEMINI_TEXT_MODELS)[number];
@@ -11,9 +11,9 @@ export type GeminiTextModel = (typeof GEMINI_TEXT_MODELS)[number];
 export const DEFAULT_GEMINI_TEXT_MODEL = GEMINI_TEXT_MODELS[0];
 
 export const GEMINI_TEXT_MODEL_LABELS: Record<GeminiTextModel, string> = {
-  "gemini-2.5-flash": "Gemini 2.5 Flash",
-  "gemini-2.5-pro": "Gemini 2.5 Pro",
-  "gemini-2.5-flash-lite": "Gemini 2.5 Flash-Lite",
+  "gemini-3.5-flash-lite": "Gemini 3.5 Flash-Lite",
+  "gemini-3.6-flash": "Gemini 3.6 Flash",
+  "gemini-3.5-flash": "Gemini 3.5 Flash",
 };
 
 export const aiTextGenerationNodeDataSchema = z.object({

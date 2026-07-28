@@ -1,20 +1,12 @@
 "use client";
 
 import { zodResolver } from "@hookform/resolvers/zod";
-import Image from "next/image";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useForm } from "react-hook-form";
 import { toast } from "sonner";
 import z from "zod";
 import { Button } from "@/components/ui/button";
-import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from "@/components/ui/card";
 import {
   Form,
   FormControl,
@@ -24,16 +16,18 @@ import {
   FormMessage,
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
+import { Spinner } from "@/components/ui/spinner";
 import { authClient } from "@/lib/auth-client";
+import { AuthCard, AuthDivider, SocialAuthButtons } from "./auth-card";
 
 const registerSchema = z
   .object({
-    email: z.email("please enter a valid email address"),
-    password: z.string().min(1, "password is erquired"),
+    email: z.email("Please enter a valid email address"),
+    password: z.string().min(1, "Password is required"),
     confirmPassword: z.string(),
   })
   .refine((data) => data.password === data.confirmPassword, {
-    message: "Password don't match",
+    message: "Passwords do not match",
     path: ["confirmPassword"],
   });
 
@@ -73,113 +67,117 @@ export function RegisterForm() {
   const isPending = form.formState.isSubmitting;
 
   return (
-    <div className="flex flex-col gap-6">
-      <Card>
-        <CardHeader className=" text-center">
-          <CardTitle>Get Started</CardTitle>
-          <CardDescription>Create your account to get started</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <Form {...form}>
-            <form onSubmit={form.handleSubmit(onSubmit)}>
-              <div className="grid gap-6">
-                <div className="flex flex-col gap-4">
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    type="button"
-                    disabled={isPending}
-                  >
-                    <Image
-                      alt="Github"
-                      src="/logos/github.svg"
-                      width={20}
-                      height={20}
+    <AuthCard
+      eyebrow="Get started"
+      title="Create your NexFlow account"
+      description="Turn repetitive work into reliable workflows in just a few minutes."
+    >
+      <Form {...form}>
+        <form
+          className="space-y-6"
+          onSubmit={form.handleSubmit(onSubmit)}
+          noValidate
+        >
+          <div className="space-y-4">
+            <FormField
+              control={form.control}
+              name="email"
+              render={({ field }) => (
+                <FormItem className="gap-2">
+                  <FormLabel className="text-sm font-medium">
+                    Email address
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      className="h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background"
+                      type="email"
+                      autoComplete="email"
+                      inputMode="email"
+                      placeholder="you@company.com"
+                      disabled={isPending}
+                      {...field}
                     />
-                    Continue with Github
-                  </Button>
-                  <Button
-                    variant="outline"
-                    className="w-full"
-                    type="button"
-                    disabled={isPending}
-                  >
-                    <Image
-                      alt="Google"
-                      src="/logos/google.svg"
-                      width={20}
-                      height={20}
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="password"
+              render={({ field }) => (
+                <FormItem className="gap-2">
+                  <FormLabel className="text-sm font-medium">
+                    Password
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      className="h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Create a password"
+                      disabled={isPending}
+                      {...field}
                     />
-                    Continue with Google
-                  </Button>
-                </div>
-                <div className="grid gap-6">
-                  <FormField
-                    control={form.control}
-                    name="email"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Email</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="email"
-                            placeholder="m@example.com"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="password"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Password</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="*********"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <FormField
-                    control={form.control}
-                    name="confirmPassword"
-                    render={({ field }) => (
-                      <FormItem>
-                        <FormLabel>Confirm Password</FormLabel>
-                        <FormControl>
-                          <Input
-                            type="password"
-                            placeholder="*********"
-                            {...field}
-                          />
-                        </FormControl>
-                        <FormMessage />
-                      </FormItem>
-                    )}
-                  />
-                  <Button type="submit" className="w-full" disabled={isPending}>
-                    Sign up
-                  </Button>
-                </div>
-                <div className="text-center text-sm">
-                  Already have an account?{""}
-                  <Link href="/login" className="underline underline-offset-4">
-                    Login
-                  </Link>
-                </div>
-              </div>
-            </form>
-          </Form>
-        </CardContent>
-      </Card>
-    </div>
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+            <FormField
+              control={form.control}
+              name="confirmPassword"
+              render={({ field }) => (
+                <FormItem className="gap-2">
+                  <FormLabel className="text-sm font-medium">
+                    Confirm password
+                  </FormLabel>
+                  <FormControl>
+                    <Input
+                      className="h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background"
+                      type="password"
+                      autoComplete="new-password"
+                      placeholder="Repeat your password"
+                      disabled={isPending}
+                      {...field}
+                    />
+                  </FormControl>
+                  <FormMessage className="text-xs" />
+                </FormItem>
+              )}
+            />
+          </div>
+
+          <Button
+            type="submit"
+            size="lg"
+            className="h-11 w-full rounded-xl shadow-[0_8px_24px_-10px_color-mix(in_oklch,var(--primary)_80%,transparent)] transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_oklch,var(--primary)_85%,transparent)]"
+            disabled={isPending}
+          >
+            {isPending ? (
+              <>
+                <Spinner />
+                Creating account...
+              </>
+            ) : (
+              "Create account"
+            )}
+          </Button>
+
+          <AuthDivider />
+          <SocialAuthButtons disabled={isPending} />
+
+          <p className="text-center text-sm text-muted-foreground">
+            Already have an account?{" "}
+            <Link
+              href="/login"
+              className="font-semibold text-foreground underline-offset-4 transition-colors hover:text-primary hover:underline focus-visible:rounded-sm focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              Sign in
+            </Link>
+          </p>
+        </form>
+      </Form>
+    </AuthCard>
   );
 }

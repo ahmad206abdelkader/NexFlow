@@ -75,7 +75,7 @@ describe("AI Text Generation credential settings", () => {
               data={{
                 credentialId: "credential-1",
                 variableName: "aiText",
-                model: "gemini-2.5-flash",
+                model: "gemini-3.5-flash-lite",
                 prompt: "Generate text.",
                 systemPrompt: "",
               }}

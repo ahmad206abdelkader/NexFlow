@@ -394,7 +394,7 @@ describe("executeWorkflow Inngest trace", () => {
           type: NodeType.AI_TEXT_GENERATION,
           data: {
             variableName: "aiText",
-            model: "gemini-2.5-flash",
+            model: "gemini-3.5-flash-lite",
             prompt: "Summarize the input.",
             systemPrompt: "",
           },
@@ -451,7 +451,7 @@ describe("executeWorkflow Inngest trace", () => {
         step("execute:ai-text-generation:ai-1", {
           text: "Generated summary",
           provider: "google",
-          model: "gemini-2.5-flash",
+          model: "gemini-3.5-flash-lite",
           usage: {
             inputTokens: 10,
             outputTokens: 2,
@@ -511,9 +511,9 @@ describe("executeWorkflow Inngest trace", () => {
         type: NodeType.AI_TEXT_GENERATION,
       },
       error: new Error(
-        "AI Text Generation node ai-node could not generate a response.",
+        "AI Text Generation node ai-node: Could not generate a response.",
       ),
-      message: "AI Text Generation node ai-node could not generate a response.",
+      message: "AI Text Generation node ai-node: Could not generate a response.",
       timestamp,
     });
 

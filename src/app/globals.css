@@ -240,6 +240,99 @@ html.theme-transition [data-theme-toggle] {
   );
 }
 
+@keyframes auth-card-enter {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scale(0.985);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes auth-flow-travel {
+  from {
+    stroke-dashoffset: 0;
+  }
+  to {
+    stroke-dashoffset: -1;
+  }
+}
+
+@keyframes auth-node-breathe {
+  0%,
+  100% {
+    opacity: 0.45;
+    transform: scale(0.82);
+  }
+  50% {
+    opacity: 0.9;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes auth-ambient-drift {
+  0%,
+  100% {
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+  50% {
+    transform: translate3d(2.5rem, -1.5rem, 0) scale(1.08);
+  }
+}
+
+.auth-card-enter {
+  animation: auth-card-enter 600ms cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+.auth-flow-line {
+  stroke-dasharray: 0.08 0.05;
+  animation: auth-flow-travel 20s linear infinite;
+}
+
+.auth-flow-line-faint {
+  opacity: 0.52;
+  animation-duration: 28s;
+}
+
+.auth-flow-node {
+  transform-box: fill-box;
+  transform-origin: center;
+  animation: auth-node-breathe 7s ease-in-out infinite;
+}
+
+.auth-ambient {
+  position: absolute;
+  width: min(36rem, 60vw);
+  aspect-ratio: 1;
+  border-radius: 9999px;
+  background: color-mix(in oklch, var(--primary) 12%, transparent);
+  filter: blur(100px);
+  opacity: 0.65;
+  animation: auth-ambient-drift 18s ease-in-out infinite;
+}
+
+.auth-ambient-one {
+  top: -18rem;
+  left: -8rem;
+}
+
+.auth-ambient-two {
+  right: -10rem;
+  bottom: -20rem;
+  animation-delay: -9s;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-card-enter,
+  .auth-flow-line,
+  .auth-flow-node,
+  .auth-ambient {
+    animation: none;
+  }
+}
+
 html.theme-transition [data-theme-thumb] {
   transition-property:
     color, background-color, border-color, box-shadow, transform;

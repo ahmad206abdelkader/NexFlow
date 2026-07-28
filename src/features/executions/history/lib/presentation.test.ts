@@ -62,7 +62,7 @@ describe("execution history presentation", () => {
     });
     const ai = createSafeNodeResultSummary("AI_TEXT_GENERATION", {
       provider: "google",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       text: "private generated text",
       usage: { inputTokens: 10, outputTokens: 4 },
     });
@@ -77,7 +77,7 @@ describe("execution history presentation", () => {
     });
     assert.deepEqual(ai, {
       provider: "google",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       usage: { inputTokens: 10, outputTokens: 4 },
     });
     assert.equal(webhook, null);

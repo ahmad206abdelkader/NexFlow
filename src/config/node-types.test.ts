@@ -45,7 +45,7 @@ describe("node type registration", () => {
     assert.equal(NodeType.AI_TEXT_GENERATION, "AI_TEXT_GENERATION");
     assert.deepEqual(defaultNodeData(NodeType.AI_TEXT_GENERATION), {
       variableName: "aiText",
-      model: "gemini-2.5-flash",
+      model: "gemini-3.5-flash-lite",
       prompt: "",
       systemPrompt: "",
     });

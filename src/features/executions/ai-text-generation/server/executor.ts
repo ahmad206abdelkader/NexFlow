@@ -11,6 +11,35 @@ import { createGeminiTextGenerationProvider } from "./providers/gemini";
 
 export const AI_TEXT_GENERATION_PROVIDER = "google" as const;
 
+const getSafeGeminiFailureMessage = (error: unknown) => {
+  const message = error instanceof Error ? error.message.toLowerCase() : "";
+
+  if (
+    message.includes("quota") ||
+    message.includes("rate limit") ||
+    message.includes("resource_exhausted")
+  ) {
+    return "Gemini quota exceeded. Retry later or check the API key's plan and billing.";
+  }
+
+  if (
+    message.includes("api key not valid") ||
+    message.includes("invalid api key") ||
+    message.includes("api_key_invalid")
+  ) {
+    return "Gemini rejected the selected API key.";
+  }
+
+  if (
+    message.includes("no longer available") ||
+    (message.includes("model") && message.includes("not found"))
+  ) {
+    return "The selected Gemini model is unavailable. Choose a current model.";
+  }
+
+  return "Could not generate a response.";
+};
+
 export const executeAiTextGenerationWithProvider = async (
   context: Parameters<NodeExecutor>[0],
   provider: AiTextGenerationProvider,
@@ -42,9 +71,9 @@ export const executeAiTextGenerationWithProvider = async (
         ? { systemPrompt: parsed.data.systemPrompt }
         : {}),
     });
-  } catch {
+  } catch (error) {
     throw new Error(
-      `AI Text Generation node ${context.node.id} could not generate a response.`,
+      `AI Text Generation node ${context.node.id}: ${getSafeGeminiFailureMessage(error)}`,
     );
   }
 };
