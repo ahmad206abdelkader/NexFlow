@@ -2,6 +2,7 @@ import { checkout, polar, portal } from "@polar-sh/better-auth";
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { APIError } from "better-auth/api";
+import { createSocialProviders } from "@/features/auth/server/provider-config";
 import { settingsNameSchema } from "@/features/settings/schema";
 import prisma from "@/lib/db";
 import { polarClient } from "./polar";
@@ -18,6 +19,7 @@ export const auth = betterAuth({
     enabled: true,
     autoSignIn: true,
   },
+  socialProviders: createSocialProviders(process.env),
   databaseHooks: {
     user: {
       update: {

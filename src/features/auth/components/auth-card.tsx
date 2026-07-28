@@ -1,5 +1,5 @@
-import Image from "next/image";
-import { Button } from "@/components/ui/button";
+import { CircleAlertIcon } from "lucide-react";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   Card,
   CardContent,
@@ -22,7 +22,10 @@ export function AuthCard({
   title,
 }: AuthCardProps) {
   return (
-    <Card className="relative gap-0 overflow-hidden rounded-3xl border-border/70 bg-card/90 py-0 shadow-[0_24px_80px_-28px_color-mix(in_oklch,var(--foreground)_28%,transparent),0_2px_8px_-2px_color-mix(in_oklch,var(--foreground)_12%,transparent)] backdrop-blur-xl">
+    <Card
+      className="relative gap-0 overflow-hidden rounded-3xl border-border/70 bg-card/90 py-0 shadow-[0_24px_80px_-28px_color-mix(in_oklch,var(--foreground)_28%,transparent),0_2px_8px_-2px_color-mix(in_oklch,var(--foreground)_12%,transparent)] backdrop-blur-xl"
+      data-auth-card="nexflow"
+    >
       <div
         aria-hidden="true"
         className="h-1 w-full bg-gradient-to-r from-primary/40 via-primary to-primary/40"
@@ -47,7 +50,7 @@ export function AuthCard({
 
 export function AuthDivider() {
   return (
-    <div className="flex items-center gap-3" aria-hidden="true">
+    <div className="flex items-center gap-3">
       <div className="h-px flex-1 bg-border" />
       <span className="text-xs font-medium text-muted-foreground">
         or continue with
@@ -57,40 +60,19 @@ export function AuthDivider() {
   );
 }
 
-export function SocialAuthButtons({ disabled }: { disabled: boolean }) {
+export function AuthErrorMessage({ message }: { message: string | undefined }) {
+  if (!message) {
+    return null;
+  }
+
   return (
-    <div className="grid gap-3 sm:grid-cols-2">
-      <Button
-        variant="outline"
-        className="h-11 rounded-xl border-border/80 bg-background/70 shadow-xs transition-[background-color,border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-foreground/20 hover:bg-background hover:shadow-sm"
-        type="button"
-        disabled={disabled}
-      >
-        <Image
-          alt=""
-          aria-hidden="true"
-          className="dark:invert"
-          src="/logos/github.svg"
-          width={18}
-          height={18}
-        />
-        Continue with GitHub
-      </Button>
-      <Button
-        variant="outline"
-        className="h-11 rounded-xl border-border/80 bg-background/70 shadow-xs transition-[background-color,border-color,box-shadow,transform] hover:-translate-y-0.5 hover:border-foreground/20 hover:bg-background hover:shadow-sm"
-        type="button"
-        disabled={disabled}
-      >
-        <Image
-          alt=""
-          aria-hidden="true"
-          src="/logos/google.svg"
-          width={18}
-          height={18}
-        />
-        Continue with Google
-      </Button>
-    </div>
+    <Alert
+      variant="destructive"
+      className="rounded-xl bg-destructive/5"
+      aria-live="polite"
+    >
+      <CircleAlertIcon aria-hidden="true" />
+      <AlertDescription>{message}</AlertDescription>
+    </Alert>
   );
 }

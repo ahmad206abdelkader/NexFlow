@@ -27,7 +27,7 @@ export function AuthFlowBackground() {
       <div className="auth-ambient auth-ambient-one" />
       <div className="auth-ambient auth-ambient-two" />
       <svg
-        className="absolute inset-0 size-full text-primary"
+        className="absolute inset-0 size-full text-[oklch(0.68_0.17_42)] dark:text-[oklch(0.72_0.16_48)]"
         viewBox="0 0 1440 900"
         preserveAspectRatio="xMidYMid slice"
         fill="none"
@@ -107,6 +107,35 @@ export function AuthFlowBackground() {
               />
             </g>
           ))}
+        </g>
+
+        <g>
+          <circle
+            data-auth-particle
+            className="auth-flow-particle"
+            cx="230"
+            cy="260"
+            r="2.5"
+            fill="currentColor"
+          />
+          <circle
+            data-auth-particle
+            className="auth-flow-particle"
+            cx="760"
+            cy="610"
+            r="2"
+            fill="currentColor"
+            style={{ animationDelay: "-4s" }}
+          />
+          <circle
+            data-auth-particle
+            className="auth-flow-particle"
+            cx="1220"
+            cy="330"
+            r="3"
+            fill="currentColor"
+            style={{ animationDelay: "-8s" }}
+          />
         </g>
       </svg>
 

@@ -2,9 +2,8 @@
 
 import { zodResolver } from "@hookform/resolvers/zod";
 import Link from "next/link";
-import { useRouter } from "next/navigation";
+import { useState } from "react";
 import { useForm } from "react-hook-form";
-import { toast } from "sonner";
 import z from "zod";
 import { Button } from "@/components/ui/button";
 import {
@@ -17,19 +16,35 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { Spinner } from "@/components/ui/spinner";
-import { authClient } from "@/lib/auth-client";
-import { AuthCard, AuthDivider, SocialAuthButtons } from "./auth-card";
+import { getSignInErrorMessage } from "@/features/auth/lib/auth-errors";
+import type { SocialProviderAvailability } from "@/features/auth/server/provider-config";
+import { type AuthActions, betterAuthActions } from "./auth-actions";
+import { AuthCard, AuthDivider, AuthErrorMessage } from "./auth-card";
+import { AuthPasswordInput } from "./auth-password-input";
+import { SocialAuthButtons } from "./social-auth-buttons";
 
-const loginSchema = z.object({
-  email: z.email("Please enter a valid email address"),
-  password: z.string().min(1, "Password is required"),
+export const loginSchema = z.object({
+  email: z.email("Please enter a valid email address."),
+  password: z.string().min(1, "Password is required."),
 });
 
 type LoginFormValues = z.infer<typeof loginSchema>;
 
-export function LoginForm() {
-  const router = useRouter();
+type LoginFormProps = {
+  actions?: AuthActions;
+  initialOAuthError?: string;
+  providers: SocialProviderAvailability;
+};
 
+const inputClassName =
+  "h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background";
+
+export function LoginForm({
+  actions = betterAuthActions,
+  initialOAuthError,
+  providers,
+}: LoginFormProps) {
+  const [formError, setFormError] = useState<string>();
   const form = useForm<LoginFormValues>({
     resolver: zodResolver(loginSchema),
     defaultValues: {
@@ -39,21 +54,21 @@ export function LoginForm() {
   });
 
   const onSubmit = async (values: LoginFormValues) => {
-    await authClient.signIn.email(
-      {
+    setFormError(undefined);
+
+    try {
+      const result = await actions.signInEmail({
         email: values.email,
         password: values.password,
-        callbackURL: "/",
-      },
-      {
-        onSuccess: () => {
-          router.push("/");
-        },
-        onError: (cxs) => {
-          toast.error(cxs.error.message);
-        },
-      },
-    );
+        callbackURL: "/dashboard",
+      });
+
+      if (result.error) {
+        setFormError(getSignInErrorMessage());
+      }
+    } catch {
+      setFormError(getSignInErrorMessage());
+    }
   };
 
   const isPending = form.formState.isSubmitting;
@@ -69,19 +84,19 @@ export function LoginForm() {
           className="space-y-6"
           onSubmit={form.handleSubmit(onSubmit)}
           noValidate
+          aria-busy={isPending}
         >
-          <div className="space-y-4">
+          <div className="space-y-4" data-auth-section="credentials">
+            <AuthErrorMessage message={formError} />
             <FormField
               control={form.control}
               name="email"
               render={({ field }) => (
                 <FormItem className="gap-2">
-                  <FormLabel className="text-sm font-medium">
-                    Email address
-                  </FormLabel>
+                  <FormLabel className="text-sm font-medium">Email</FormLabel>
                   <FormControl>
                     <Input
-                      className="h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background"
+                      className={inputClassName}
                       type="email"
                       autoComplete="email"
                       inputMode="email"
@@ -90,7 +105,7 @@ export function LoginForm() {
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage className="text-xs" />
+                  <FormMessage className="text-xs" role="alert" />
                 </FormItem>
               )}
             />
@@ -103,16 +118,16 @@ export function LoginForm() {
                     Password
                   </FormLabel>
                   <FormControl>
-                    <Input
-                      className="h-11 rounded-xl border-input/90 bg-background/70 px-3.5 shadow-xs transition-[color,box-shadow,border-color,background-color] placeholder:text-muted-foreground/70 focus-visible:bg-background"
-                      type="password"
+                    <AuthPasswordInput
+                      className={inputClassName}
+                      label="password"
                       autoComplete="current-password"
                       placeholder="Enter your password"
                       disabled={isPending}
                       {...field}
                     />
                   </FormControl>
-                  <FormMessage className="text-xs" />
+                  <FormMessage className="text-xs" role="alert" />
                 </FormItem>
               )}
             />
@@ -121,7 +136,7 @@ export function LoginForm() {
           <Button
             type="submit"
             size="lg"
-            className="h-11 w-full rounded-xl shadow-[0_8px_24px_-10px_color-mix(in_oklch,var(--primary)_80%,transparent)] transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_oklch,var(--primary)_85%,transparent)]"
+            className="h-11 w-full rounded-xl shadow-[0_8px_24px_-10px_color-mix(in_oklch,var(--primary)_80%,transparent)] transition-[background-color,box-shadow,transform] hover:-translate-y-0.5 hover:shadow-[0_12px_28px_-10px_color-mix(in_oklch,var(--primary)_85%,transparent)] motion-reduce:transform-none"
             disabled={isPending}
           >
             {isPending ? (
@@ -130,14 +145,23 @@ export function LoginForm() {
                 Signing in...
               </>
             ) : (
-              "Sign in"
+              "Sign In"
             )}
           </Button>
 
           <AuthDivider />
-          <SocialAuthButtons disabled={isPending} />
+          <SocialAuthButtons
+            actions={actions}
+            disabled={isPending}
+            initialError={initialOAuthError}
+            mode="login"
+            providers={providers}
+          />
 
-          <p className="text-center text-sm text-muted-foreground">
+          <p
+            className="text-center text-sm text-muted-foreground"
+            data-auth-section="alternate"
+          >
             New to NexFlow?{" "}
             <Link
               href="/signup"
