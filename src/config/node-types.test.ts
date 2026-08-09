@@ -11,11 +11,34 @@ describe("node type registration", () => {
     });
   });
 
-  it("treats manual, Google Forms, and Telegram nodes as one trigger family", () => {
+  it("treats manual, Google Forms, Telegram, and Discord nodes as one trigger family", () => {
     assert.equal(isTriggerNodeType(NodeType.MANUAL_TRIGGER), true);
     assert.equal(isTriggerNodeType(NodeType.googleFormsTrigger), true);
     assert.equal(isTriggerNodeType(NodeType.TELEGRAM_TRIGGER), true);
+    assert.equal(isTriggerNodeType(NodeType.DISCORD_TRIGGER), true);
     assert.equal(isTriggerNodeType(NodeType.HTTP_REQUIST), false);
+  });
+
+  it("registers Discord trigger and reply defaults without secrets", () => {
+    assert.deepEqual(defaultNodeData(NodeType.DISCORD_TRIGGER), {
+      variableName: "discord",
+      credentialId: null,
+      commandName: "ask",
+      ephemeral: false,
+    });
+    assert.deepEqual(defaultNodeData(NodeType.SEND_DISCORD_REPLY), {
+      variableName: "discordReply",
+      text: "{{aiText.text}}",
+    });
+    assert.equal(
+      JSON.stringify([
+        defaultNodeData(NodeType.DISCORD_TRIGGER),
+        defaultNodeData(NodeType.SEND_DISCORD_REPLY),
+      ])
+        .toLowerCase()
+        .includes("token"),
+      false,
+    );
   });
 
   it("registers Telegram trigger and send-message defaults without secrets", () => {

@@ -79,6 +79,18 @@ describe("workflow execution realtime channel", () => {
     );
   });
 
+  it("suppresses Discord trigger output from Realtime", () => {
+    const privateInteraction = {
+      interactionId: "123",
+      command: { options: { message: "private prompt" } },
+    };
+
+    assert.equal(
+      sanitizeNodeRealtimeOutput("DISCORD_TRIGGER", privateInteraction),
+      undefined,
+    );
+  });
+
   it("removes sensitive response headers from realtime output", () => {
     assert.deepEqual(
       sanitizeRealtimeOutput({

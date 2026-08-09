@@ -35,6 +35,14 @@ describe("workflow step IDs", () => {
       workflowStepIds.nodeExecute("send-1", NodeType.SEND_TELEGRAM_MESSAGE),
       "execute:send-telegram-message:send-1",
     );
+    assert.equal(
+      workflowStepIds.nodeExecute("discord-trigger", NodeType.DISCORD_TRIGGER),
+      "execute:discord-trigger:discord-trigger",
+    );
+    assert.equal(
+      workflowStepIds.nodeExecute("reply-1", NodeType.SEND_DISCORD_REPLY),
+      "execute:send-discord-reply:reply-1",
+    );
     assert.notEqual(
       workflowStepIds.nodeExecute("http-1", NodeType.HTTP_REQUIST),
       workflowStepIds.nodeExecute("http-2", NodeType.HTTP_REQUIST),

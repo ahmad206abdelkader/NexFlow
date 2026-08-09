@@ -15,19 +15,20 @@ datasource db {
 }
 
 model User {
-  id                  String               @id
-  email               String               @unique
+  id                  String                       @id
+  email               String                       @unique
   name                String?
-  emailVerified       Boolean              @default(false)
+  emailVerified       Boolean                      @default(false)
   image               String?
-  createdAt           DateTime             @default(now())
-  updatedAt           DateTime             @default(now()) @updatedAt
+  createdAt           DateTime                     @default(now())
+  updatedAt           DateTime                     @default(now()) @updatedAt
   sessions            Session[]
   accounts            Account[]
   workflows           Workflow[]
   executions          WorkflowExecution[]
   googleFormsWebhooks GoogleFormsWebhook[]
   telegramWebhooks    TelegramWebhook[]
+  discordEndpoints    DiscordInteractionEndpoint[]
   credentials         Credential[]
 
   @@map("user")
@@ -36,19 +37,21 @@ model User {
 enum CredentialProvider {
   GEMINI
   TELEGRAM_BOT
+  DISCORD_APP
 }
 
 model Credential {
-  id                   String             @id @default(cuid())
+  id                   String                       @id @default(cuid())
   name                 String
   provider             CredentialProvider
   encryptedSecret      String
   encryptionKeyVersion Int
   userId               String
-  user                 User               @relation(fields: [userId], references: [id], onDelete: Cascade)
+  user                 User                         @relation(fields: [userId], references: [id], onDelete: Cascade)
   telegramWebhooks     TelegramWebhook[]
-  createdAt            DateTime           @default(now())
-  updatedAt            DateTime           @updatedAt
+  discordEndpoints     DiscordInteractionEndpoint[]
+  createdAt            DateTime                     @default(now())
+  updatedAt            DateTime                     @updatedAt
 
   @@index([userId, createdAt])
 }
@@ -110,6 +113,7 @@ model Workflow {
   executions          WorkflowExecution[]
   googleFormsWebhooks GoogleFormsWebhook[]
   telegramWebhooks    TelegramWebhook[]
+  discordEndpoints    DiscordInteractionEndpoint[]
 
   userId String
   user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
@@ -122,6 +126,8 @@ enum NodeType {
   AI_TEXT_GENERATION
   SEND_TELEGRAM_MESSAGE
   TELEGRAM_TRIGGER
+  SEND_DISCORD_REPLY
+  DISCORD_TRIGGER
   googleFormsTrigger
 }
 
@@ -195,13 +201,75 @@ model WorkflowExecution {
 
   nodeExecutions NodeExecution[]
 
-  googleFormsEventId String?                  @unique
-  googleFormsEvent   GoogleFormsWebhookEvent? @relation(fields: [googleFormsEventId], references: [id], onDelete: SetNull)
-  telegramUpdateId   String?                  @unique
-  telegramUpdate     TelegramWebhookUpdate?   @relation(fields: [telegramUpdateId], references: [id], onDelete: SetNull)
+  googleFormsEventId   String?                     @unique
+  googleFormsEvent     GoogleFormsWebhookEvent?    @relation(fields: [googleFormsEventId], references: [id], onDelete: SetNull)
+  telegramUpdateId     String?                     @unique
+  telegramUpdate       TelegramWebhookUpdate?      @relation(fields: [telegramUpdateId], references: [id], onDelete: SetNull)
+  discordInteractionId String?                     @unique
+  discordInteraction   DiscordInteractionDelivery? @relation(fields: [discordInteractionId], references: [id], onDelete: SetNull)
 
   @@index([workflowId, createdAt])
   @@index([userId, createdAt])
+}
+
+model DiscordInteractionEndpoint {
+  id          String  @id @default(cuid())
+  publicId    String  @unique
+  enabled     Boolean @default(false)
+  commandName String  @default("ask")
+
+  userId String
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  workflowId String
+  workflow   Workflow @relation(fields: [workflowId], references: [id], onDelete: Cascade)
+
+  triggerNodeId String
+
+  credentialId String     @unique
+  credential   Credential @relation(fields: [credentialId], references: [id], onDelete: Cascade)
+
+  lastVerifiedAt DateTime?
+  lastReceivedAt DateTime?
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+
+  deliveries DiscordInteractionDelivery[]
+
+  @@unique([workflowId, triggerNodeId])
+  @@index([userId, workflowId])
+}
+
+model DiscordInteractionDelivery {
+  id String @id @default(cuid())
+
+  endpointId String
+  endpoint   DiscordInteractionEndpoint @relation(fields: [endpointId], references: [id], onDelete: Cascade)
+
+  interactionId             String
+  payload                   Json
+  payloadHash               String
+  encryptedInteractionToken String?
+  encryptionKeyVersion      Int?
+  tokenExpiresAt            DateTime
+  inngestEventId            String    @unique
+  lastAttemptAt             DateTime?
+  queuedAt                  DateTime?
+  processingStartedAt       DateTime?
+  respondedAt               DateTime?
+  responseMessageId         String?
+  responseContentHash       String?
+  completedAt               DateTime?
+  failedAt                  DateTime?
+  errorCode                 String?
+  createdAt                 DateTime  @default(now())
+  updatedAt                 DateTime  @updatedAt
+
+  execution WorkflowExecution?
+
+  @@unique([endpointId, interactionId])
+  @@index([endpointId, createdAt])
+  @@index([queuedAt, tokenExpiresAt])
 }
 
 model TelegramWebhook {

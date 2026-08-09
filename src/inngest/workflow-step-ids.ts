@@ -7,6 +7,8 @@ const nodeTypeStepNames: Record<NodeType, string> = {
   AI_TEXT_GENERATION: "ai-text-generation",
   SEND_TELEGRAM_MESSAGE: "send-telegram-message",
   TELEGRAM_TRIGGER: "telegram-trigger",
+  DISCORD_TRIGGER: "discord-trigger",
+  SEND_DISCORD_REPLY: "send-discord-reply",
   googleFormsTrigger: "google-forms-trigger",
 };
 

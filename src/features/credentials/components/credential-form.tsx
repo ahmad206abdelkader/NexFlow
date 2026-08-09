@@ -49,6 +49,8 @@ export const CreateCredentialDialog = ({
   const createCredential = useCreateCredential();
   const [name, setName] = useState("");
   const [secret, setSecret] = useState("");
+  const [applicationId, setApplicationId] = useState("");
+  const [publicKey, setPublicKey] = useState("");
   const [provider, setProvider] = useState<CredentialProvider>(
     CredentialProvider.GEMINI,
   );
@@ -57,6 +59,8 @@ export const CreateCredentialDialog = ({
   const handleOpenChange = (nextOpen: boolean) => {
     if (!nextOpen) {
       setSecret("");
+      setApplicationId("");
+      setPublicKey("");
       setProvider(CredentialProvider.GEMINI);
       createCredential.reset();
     }
@@ -65,17 +69,20 @@ export const CreateCredentialDialog = ({
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
-    createCredential.mutate(
-      { name, provider, secret },
-      {
-        onSuccess: () => {
-          setSecret("");
-          setName("");
-          handleOpenChange(false);
-          createCredential.reset();
-        },
+    const input =
+      provider === CredentialProvider.DISCORD_APP
+        ? { name, provider, applicationId, publicKey }
+        : { name, provider, secret };
+    createCredential.mutate(input, {
+      onSuccess: () => {
+        setSecret("");
+        setApplicationId("");
+        setPublicKey("");
+        setName("");
+        handleOpenChange(false);
+        createCredential.reset();
       },
-    );
+    });
   };
 
   return (
@@ -121,19 +128,54 @@ export const CreateCredentialDialog = ({
               </SelectContent>
             </Select>
           </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="new-credential-secret">
-              {providerDetails.secretLabel}
-            </Label>
-            <Input
-              id="new-credential-secret"
-              type="password"
-              value={secret}
-              autoComplete="new-password"
-              onChange={(event) => setSecret(event.target.value)}
-              required
-            />
-          </div>
+          {provider === CredentialProvider.DISCORD_APP ? (
+            <>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="new-discord-application-id">
+                  Application ID
+                </Label>
+                <Input
+                  id="new-discord-application-id"
+                  value={applicationId}
+                  inputMode="numeric"
+                  maxLength={20}
+                  autoComplete="off"
+                  onChange={(event) => setApplicationId(event.target.value)}
+                  required
+                />
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="new-discord-public-key">Public Key</Label>
+                <Input
+                  id="new-discord-public-key"
+                  type="password"
+                  value={publicKey}
+                  maxLength={64}
+                  autoComplete="new-password"
+                  onChange={(event) => setPublicKey(event.target.value)}
+                  required
+                />
+                <p className="text-xs text-muted-foreground">
+                  Use the Application ID and Public Key from Discord Developer
+                  Portal. A bot token is not needed.
+                </p>
+              </div>
+            </>
+          ) : (
+            <div className="flex flex-col gap-2">
+              <Label htmlFor="new-credential-secret">
+                {providerDetails.secretLabel}
+              </Label>
+              <Input
+                id="new-credential-secret"
+                type="password"
+                value={secret}
+                autoComplete="new-password"
+                onChange={(event) => setSecret(event.target.value)}
+                required
+              />
+            </div>
+          )}
           <DialogFooter>
             <Button
               type="button"
@@ -160,15 +202,27 @@ export const CredentialEditForm = ({
   const updateCredential = useUpdateCredential();
   const [name, setName] = useState(credential.name);
   const [secret, setSecret] = useState("");
+  const [applicationId, setApplicationId] = useState("");
+  const [publicKey, setPublicKey] = useState("");
   const providerDetails = credentialProviderDetails[credential.provider];
 
   const submit = (event: React.FormEvent) => {
     event.preventDefault();
     updateCredential.mutate(
-      { id: credential.id, name, secret },
+      credential.provider === CredentialProvider.DISCORD_APP
+        ? {
+            id: credential.id,
+            name,
+            secret: "",
+            applicationId,
+            publicKey,
+          }
+        : { id: credential.id, name, secret },
       {
         onSuccess: () => {
           setSecret("");
+          setApplicationId("");
+          setPublicKey("");
           updateCredential.reset();
         },
       },
@@ -191,22 +245,59 @@ export const CredentialEditForm = ({
         />
       </div>
       <ProviderField provider={credential.provider} />
-      <div className="flex flex-col gap-2">
-        <Label htmlFor="credential-secret">
-          Replace {providerDetails.secretLabel}
-        </Label>
-        <Input
-          id="credential-secret"
-          type="password"
-          value={secret}
-          autoComplete="new-password"
-          onChange={(event) => setSecret(event.target.value)}
-          placeholder="Leave blank to keep the existing key"
-        />
-        <p className="text-xs text-muted-foreground">
-          Secret configured. The existing value cannot be displayed.
-        </p>
-      </div>
+      {credential.provider === CredentialProvider.DISCORD_APP ? (
+        <>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="credential-discord-application-id">
+              Replace Application ID
+            </Label>
+            <Input
+              id="credential-discord-application-id"
+              value={applicationId}
+              inputMode="numeric"
+              maxLength={20}
+              autoComplete="off"
+              onChange={(event) => setApplicationId(event.target.value)}
+              placeholder="Leave both fields blank to keep the existing values"
+            />
+          </div>
+          <div className="flex flex-col gap-2">
+            <Label htmlFor="credential-discord-public-key">
+              Replace Public Key
+            </Label>
+            <Input
+              id="credential-discord-public-key"
+              type="password"
+              value={publicKey}
+              maxLength={64}
+              autoComplete="new-password"
+              onChange={(event) => setPublicKey(event.target.value)}
+              placeholder="Leave both fields blank to keep the existing values"
+            />
+            <p className="text-xs text-muted-foreground">
+              Discord application credentials are encrypted and cannot be
+              displayed after saving.
+            </p>
+          </div>
+        </>
+      ) : (
+        <div className="flex flex-col gap-2">
+          <Label htmlFor="credential-secret">
+            Replace {providerDetails.secretLabel}
+          </Label>
+          <Input
+            id="credential-secret"
+            type="password"
+            value={secret}
+            autoComplete="new-password"
+            onChange={(event) => setSecret(event.target.value)}
+            placeholder="Leave blank to keep the existing key"
+          />
+          <p className="text-xs text-muted-foreground">
+            Secret configured. The existing value cannot be displayed.
+          </p>
+        </div>
+      )}
       <Button
         type="submit"
         className="self-start"

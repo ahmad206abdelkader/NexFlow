@@ -98,7 +98,9 @@ export const sanitizeNodeRealtimeOutput = (
   nodeType: NodeType,
   output: unknown,
 ) =>
-  nodeType === "TELEGRAM_TRIGGER" || nodeType === "googleFormsTrigger"
+  nodeType === "TELEGRAM_TRIGGER" ||
+  nodeType === "googleFormsTrigger" ||
+  nodeType === "DISCORD_TRIGGER"
     ? undefined
     : sanitizeRealtimeOutput(output);
 

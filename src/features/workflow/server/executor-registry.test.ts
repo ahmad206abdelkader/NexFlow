@@ -58,6 +58,11 @@ describe("ExecutorRegistry", () => {
       workflowExecutorRegistry.has(NodeType.SEND_TELEGRAM_MESSAGE),
       true,
     );
+    assert.equal(workflowExecutorRegistry.has(NodeType.DISCORD_TRIGGER), true);
+    assert.equal(
+      workflowExecutorRegistry.has(NodeType.SEND_DISCORD_REPLY),
+      true,
+    );
     assert.equal(
       typeof workflowExecutorRegistry.resolve(NodeType.HTTP_REQUIST),
       "function",
@@ -83,6 +88,46 @@ describe("ExecutorRegistry", () => {
       triggerNodeId: "trigger",
       status: "triggered",
     });
+  });
+
+  it("normalizes Discord Trigger input without interaction tokens", async () => {
+    const triggerInput = {
+      interactionId: "123",
+      applicationId: "456",
+      command: {
+        id: "789",
+        name: "ask",
+        type: "CHAT_INPUT" as const,
+        options: { message: "hello" },
+      },
+      context: {
+        guildId: "100",
+        channelId: "200",
+        locale: "en-US",
+        guildLocale: "en-US",
+      },
+      user: { id: "300", username: "tester", globalName: "Tester" },
+    };
+    const result = await workflowExecutorRegistry.resolve(
+      NodeType.DISCORD_TRIGGER,
+    )({
+      node: {
+        id: "discord-trigger",
+        type: NodeType.DISCORD_TRIGGER,
+        data: {
+          variableName: "discord",
+          credentialId: "credential-1",
+          commandName: "ask",
+          ephemeral: false,
+        },
+      },
+      triggerInput,
+      upstreamResults: [],
+      variableDefinitions: [],
+    });
+
+    assert.deepEqual(result, triggerInput);
+    assert.equal(JSON.stringify(result).toLowerCase().includes("token"), false);
   });
 
   it("normalizes Telegram Trigger input without credentials", async () => {

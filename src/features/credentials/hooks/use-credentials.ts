@@ -48,6 +48,19 @@ export const useTelegramCredentials = (enabled = true) => {
   });
 };
 
+export const useDiscordCredentials = (enabled = true) => {
+  const trpc = useTRPC();
+  return useQuery({
+    ...trpc.credentials.getMany.queryOptions({
+      page: 1,
+      pageSize: 100,
+      search: "",
+      provider: CredentialProvider.DISCORD_APP,
+    }),
+    enabled,
+  });
+};
+
 export const useCreateCredential = () => {
   const trpc = useTRPC();
   const queryClient = useQueryClient();

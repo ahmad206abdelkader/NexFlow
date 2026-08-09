@@ -4,6 +4,7 @@ import { NodeType } from "@/generated/prisma";
 export const triggerNodeTypes = [
   NodeType.MANUAL_TRIGGER,
   NodeType.TELEGRAM_TRIGGER,
+  NodeType.DISCORD_TRIGGER,
   NodeType.googleFormsTrigger,
 ] as const;
 
@@ -38,6 +39,22 @@ export const defaultNodeData = (type: NodeType) => {
       chatId: "{{telegram.message.chat.id}}",
       text: "{{ai.text}}",
       disableNotification: false,
+    };
+  }
+
+  if (type === NodeType.DISCORD_TRIGGER) {
+    return {
+      variableName: "discord",
+      credentialId: null,
+      commandName: "ask",
+      ephemeral: false,
+    };
+  }
+
+  if (type === NodeType.SEND_DISCORD_REPLY) {
+    return {
+      variableName: "discordReply",
+      text: "{{aiText.text}}",
     };
   }
 

@@ -1,4 +1,8 @@
-import type { CredentialProvider } from "@/generated/prisma";
+import {
+  discordAppCredentialFieldsSchema,
+  serializeDiscordAppCredential,
+} from "@/features/discord/schema";
+import { CredentialProvider } from "@/generated/prisma";
 import type { CredentialPublic } from "../schema";
 import {
   type EncryptedCredentialSecret,
@@ -108,10 +112,24 @@ export const createCredentialOperations = (
   async create(input: {
     name: string;
     provider: CredentialProvider;
-    secret: string;
+    secret?: string;
+    applicationId?: string;
+    publicKey?: string;
     userId: string;
   }) {
-    const encrypted = encrypt(input.secret);
+    const plaintext =
+      input.provider === CredentialProvider.DISCORD_APP
+        ? serializeDiscordAppCredential(
+            discordAppCredentialFieldsSchema.parse({
+              applicationId: input.applicationId,
+              publicKey: input.publicKey,
+            }),
+          )
+        : input.secret?.trim();
+    if (!plaintext) {
+      throw new Error("Credential secret is required.");
+    }
+    const encrypted = encrypt(plaintext);
     const credential = await repository.create({
       name: input.name,
       provider: input.provider,
@@ -125,9 +143,27 @@ export const createCredentialOperations = (
     id: string;
     name: string;
     secret: string;
+    applicationId?: string;
+    publicKey?: string;
     userId: string;
   }) {
-    const replacement = input.secret.trim() ? encrypt(input.secret.trim()) : {};
+    const existing = await repository.findOwned(input.id, input.userId);
+    if (!existing) {
+      throw new CredentialNotFoundError();
+    }
+
+    let replacement: Partial<EncryptedCredentialSecret> = {};
+    if (existing.provider === CredentialProvider.DISCORD_APP) {
+      if (input.applicationId?.trim() || input.publicKey?.trim()) {
+        const credential = discordAppCredentialFieldsSchema.parse({
+          applicationId: input.applicationId,
+          publicKey: input.publicKey,
+        });
+        replacement = encrypt(serializeDiscordAppCredential(credential));
+      }
+    } else if (input.secret.trim()) {
+      replacement = encrypt(input.secret.trim());
+    }
     const credential = await repository.updateOwned(input.id, input.userId, {
       name: input.name,
       ...replacement,

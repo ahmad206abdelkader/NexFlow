@@ -5,7 +5,9 @@ import { useReactFlow } from "@xyflow/react";
 import {
   BotIcon,
   GlobeIcon,
+  MessageCircleIcon,
   MousePointerIcon,
+  ReplyIcon,
   SendIcon,
   SparklesIcon,
 } from "lucide-react";
@@ -32,6 +34,12 @@ export type NodeTypeOption = {
 };
 const triggerNodes: NodeTypeOption[] = [
   {
+    type: NodeType.DISCORD_TRIGGER,
+    label: "Discord Trigger",
+    description: "Start the workflow from a Discord slash command",
+    icon: MessageCircleIcon,
+  },
+  {
     type: NodeType.TELEGRAM_TRIGGER,
     label: "Telegram Trigger",
     description:
@@ -54,6 +62,12 @@ const triggerNodes: NodeTypeOption[] = [
 ];
 
 const executionNodes: NodeTypeOption[] = [
+  {
+    type: NodeType.SEND_DISCORD_REPLY,
+    label: "Send Discord Reply",
+    description: "Reply to the Discord interaction that started the workflow",
+    icon: ReplyIcon,
+  },
   {
     type: NodeType.SEND_TELEGRAM_MESSAGE,
     label: "Send Telegram Message",

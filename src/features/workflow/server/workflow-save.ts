@@ -1,6 +1,11 @@
+import { createId } from "@paralleldrive/cuid2";
 import { TRPCError } from "@trpc/server";
 import { z } from "zod";
 import { isTriggerNodeType } from "@/config/node-types";
+import {
+  discordTriggerNodeDataSchema,
+  sendDiscordReplyNodeDataSchema,
+} from "@/features/discord/schema";
 import { aiTextGenerationNodeDataSchema } from "@/features/executions/ai-text-generation/schema";
 import {
   sendTelegramMessageNodeDataSchema,
@@ -69,7 +74,11 @@ export const normalizeWorkflowNodes = (
           ? telegramTriggerNodeDataSchema
           : node.type === NodeType.SEND_TELEGRAM_MESSAGE
             ? sendTelegramMessageNodeDataSchema
-            : null;
+            : node.type === NodeType.DISCORD_TRIGGER
+              ? discordTriggerNodeDataSchema
+              : node.type === NodeType.SEND_DISCORD_REPLY
+                ? sendDiscordReplyNodeDataSchema
+                : null;
     if (!schema) {
       return node;
     }
@@ -103,6 +112,16 @@ export const validateWorkflowGraph = (
     throw new TRPCError({
       code: "BAD_REQUEST",
       message: "A trigger must be the first node in a workflow.",
+    });
+  }
+
+  if (
+    nodes.some((node) => node.type === NodeType.SEND_DISCORD_REPLY) &&
+    triggerNodes[0]?.type !== NodeType.DISCORD_TRIGGER
+  ) {
+    throw new TRPCError({
+      code: "BAD_REQUEST",
+      message: "Send Discord Reply requires a Discord Trigger.",
     });
   }
 
@@ -165,6 +184,18 @@ const telegramCredentialIds = (nodes: WorkflowNodeInput[]) => [
         node.type !== NodeType.TELEGRAM_TRIGGER &&
         node.type !== NodeType.SEND_TELEGRAM_MESSAGE
       ) {
+        return [];
+      }
+      const data = node.data as { credentialId?: unknown };
+      return typeof data.credentialId === "string" ? [data.credentialId] : [];
+    }),
+  ),
+];
+
+const discordCredentialIds = (nodes: WorkflowNodeInput[]) => [
+  ...new Set(
+    nodes.flatMap((node) => {
+      if (node.type !== NodeType.DISCORD_TRIGGER) {
         return [];
       }
       const data = node.data as { credentialId?: unknown };
@@ -246,6 +277,23 @@ export const synchronizeWorkflowSave = async ({
       throw new TRPCError({
         code: "BAD_REQUEST",
         message: "A selected Telegram credential is unavailable.",
+      });
+    }
+  }
+
+  const selectedDiscordCredentialIds = discordCredentialIds(nodes);
+  if (selectedDiscordCredentialIds.length > 0) {
+    const ownedCredentials = await tx.credential.count({
+      where: {
+        id: { in: selectedDiscordCredentialIds },
+        userId,
+        provider: "DISCORD_APP",
+      },
+    });
+    if (ownedCredentials !== selectedDiscordCredentialIds.length) {
+      throw new TRPCError({
+        code: "BAD_REQUEST",
+        message: "A selected Discord credential is unavailable.",
       });
     }
   }
@@ -371,6 +419,72 @@ export const synchronizeWorkflowSave = async ({
         credentialId: { not: trigger.credentialId },
       },
       data: { enabled: false },
+    });
+  }
+
+  const discordTriggers = nodes.flatMap((node) => {
+    if (node.type !== NodeType.DISCORD_TRIGGER) {
+      return [];
+    }
+    const data = node.data as {
+      credentialId?: unknown;
+      commandName?: unknown;
+    };
+    const credentialId = data.credentialId;
+    return typeof credentialId === "string"
+      ? [
+          {
+            nodeId: node.id,
+            credentialId,
+            commandName:
+              typeof data.commandName === "string" ? data.commandName : "ask",
+          },
+        ]
+      : [];
+  });
+  await tx.discordInteractionEndpoint.updateMany({
+    where: {
+      workflowId: input.id,
+      userId,
+      enabled: true,
+      triggerNodeId: {
+        notIn: discordTriggers.map((trigger) => trigger.nodeId),
+      },
+    },
+    data: { enabled: false },
+  });
+  for (const trigger of discordTriggers) {
+    await tx.discordInteractionEndpoint.updateMany({
+      where: {
+        workflowId: input.id,
+        userId,
+        triggerNodeId: trigger.nodeId,
+        credentialId: { not: trigger.credentialId },
+      },
+      data: { enabled: false },
+    });
+
+    await tx.discordInteractionEndpoint.upsert({
+      where: {
+        workflowId_triggerNodeId: {
+          workflowId: input.id,
+          triggerNodeId: trigger.nodeId,
+        },
+      },
+      create: {
+        publicId: createId(),
+        enabled: workflow.isActive,
+        commandName: trigger.commandName,
+        userId,
+        workflowId: input.id,
+        triggerNodeId: trigger.nodeId,
+        credentialId: trigger.credentialId,
+      },
+      update: {
+        enabled: workflow.isActive,
+        commandName: trigger.commandName,
+        credentialId: trigger.credentialId,
+      },
     });
   }
 

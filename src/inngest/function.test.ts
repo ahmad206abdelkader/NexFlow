@@ -382,6 +382,124 @@ describe("executeWorkflow Inngest trace", () => {
     );
   });
 
+  it("runs Discord Trigger from a token-free delivery using identifier-only event data", async () => {
+    const discordPayload = {
+      interactionId: "112233445566778899",
+      applicationId: "123456789012345678",
+      command: {
+        id: "334455667788990011",
+        name: "ask",
+        type: "CHAT_INPUT",
+        options: { message: "What is Nexflow?" },
+      },
+      context: {
+        guildId: null,
+        channelId: "998877665544332211",
+        locale: "en-US",
+        guildLocale: null,
+      },
+      user: {
+        id: "223344556677889900",
+        username: "ahmad",
+        globalName: "Ahmad",
+      },
+    };
+    const discordWorkflow = {
+      ...workflow,
+      nodes: [
+        {
+          ...workflow.nodes[0],
+          name: "Discord Trigger",
+          type: NodeType.DISCORD_TRIGGER,
+          data: {
+            variableName: "discord",
+            credentialId: "credential-1",
+            commandName: "ask",
+            ephemeral: false,
+          },
+        },
+        workflow.nodes[1],
+      ],
+    };
+    const eventData = {
+      deliveryId: "discord-delivery-1",
+      workflowId: "workflow-1",
+      triggerNodeId: "trigger",
+    };
+    const engine = new InngestTestEngine({
+      function: executeWorkflow,
+      events: [
+        {
+          id: "discord-event-1",
+          name: "discord/interaction.received",
+          data: eventData,
+        },
+      ],
+      steps: [
+        step("prepare-discord-execution", {
+          executionId: "execution-1",
+          workflowId: "workflow-1",
+          userId: "user-1",
+          triggerNodeId: "trigger",
+          payload: discordPayload,
+        }),
+        step("claim-execution", {
+          claimed: true,
+          status: "RUNNING",
+          timestamp,
+        }),
+        step("publish:workflow:running", {}),
+        step("prepare-workflow", discordWorkflow),
+        step("validate-workflow-graph", {
+          triggerNodeId: "trigger",
+          orderedNodeIds: ["trigger", "http-1"],
+        }),
+        step("persist:nodes:pending", [
+          { nodeId: "trigger", updatedAt: timestamp },
+          { nodeId: "http-1", updatedAt: timestamp },
+        ]),
+        step("publish:pending:trigger", {}),
+        step("publish:pending:http-1", {}),
+        step("persist:running:trigger", { updatedAt: timestamp }),
+        step("publish:running:trigger", {}),
+        step("execute:discord-trigger:trigger", discordPayload),
+        step("persist:success:trigger", { updatedAt: timestamp }),
+        step("publish:success:trigger", {}),
+        step("persist:running:http-1", { updatedAt: timestamp }),
+        step("publish:running:http-1", {}),
+        step("execute:http-request:http-1", {
+          status: 200,
+          statusCode: 200,
+          statusText: "OK",
+          headers: {},
+          contentType: "application/json",
+          body: null,
+          data: { ok: true },
+        }),
+        step("persist:success:http-1", { updatedAt: timestamp }),
+        step("publish:success:http-1", {}),
+        step("complete-workflow", { timestamp }),
+        step("complete-discord-delivery", {}),
+        step("publish:workflow:success", {}),
+        step("publish:workflow:completed", {}),
+      ],
+    });
+
+    const { ctx } = await engine.execute();
+    const stepIds = ctx.step.run.mock.calls.map(([id]) =>
+      typeof id === "string" ? id : id.id,
+    );
+
+    assert.ok(stepIds.includes("prepare-discord-execution"));
+    assert.ok(stepIds.includes("execute:discord-trigger:trigger"));
+    assert.ok(stepIds.includes("complete-discord-delivery"));
+    assert.equal(JSON.stringify(eventData).includes("What is Nexflow?"), false);
+    assert.equal(
+      JSON.stringify(eventData).toLowerCase().includes("token"),
+      false,
+    );
+  });
+
   it("runs AI Text Generation through the same durable node lifecycle without calling a provider", async () => {
     const aiWorkflow = {
       ...workflow,
@@ -513,7 +631,8 @@ describe("executeWorkflow Inngest trace", () => {
       error: new Error(
         "AI Text Generation node ai-node: Could not generate a response.",
       ),
-      message: "AI Text Generation node ai-node: Could not generate a response.",
+      message:
+        "AI Text Generation node ai-node: Could not generate a response.",
       timestamp,
     });
 

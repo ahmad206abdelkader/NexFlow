@@ -1,4 +1,8 @@
 import {
+  type NormalizedDiscordInteraction,
+  normalizedDiscordInteractionSchema,
+} from "@/features/discord/schema";
+import {
   type NormalizedTelegramMessage,
   normalizedTelegramMessageSchema,
 } from "@/features/telegram/schema";
@@ -16,6 +20,8 @@ import { TemplateResolutionError } from "@/features/workflow/server/resolve-work
 import { NodeType, Prisma } from "@/generated/prisma";
 import prisma from "@/lib/db";
 import {
+  DISCORD_INTERACTION_RECEIVED_EVENT,
+  discordInteractionReceivedEvent,
   GOOGLE_FORMS_RESPONSE_SUBMITTED_EVENT,
   googleFormsResponseSubmittedEvent,
   inngest,
@@ -63,6 +69,14 @@ const nodeFailureCode = (error: unknown, message: string) => {
     return "SEND_TELEGRAM_MESSAGE_FAILED";
   }
 
+  if (message.startsWith("Discord Trigger")) {
+    return "DISCORD_TRIGGER_EXECUTION_FAILED";
+  }
+
+  if (message.startsWith("Send Discord Reply node")) {
+    return "SEND_DISCORD_REPLY_FAILED";
+  }
+
   return "NODE_EXECUTION_FAILED";
 };
 
@@ -105,6 +119,7 @@ export const executeWorkflow = inngest.createFunction(
       workflowExecutionRequestedEvent,
       googleFormsResponseSubmittedEvent,
       telegramUpdateReceivedEvent,
+      discordInteractionReceivedEvent,
     ],
     idempotency: "event.id",
     concurrency: {
@@ -162,6 +177,35 @@ export const executeWorkflow = inngest.createFunction(
             errorCode: "TELEGRAM_TRIGGER_EXECUTION_FAILED",
           },
         });
+
+        if (delivery?.execution) {
+          executionIdentity = {
+            executionId: delivery.execution.id,
+            workflowId: delivery.execution.workflowId,
+            userId: delivery.execution.userId,
+          };
+        }
+      } else if (originalEvent.name === DISCORD_INTERACTION_RECEIVED_EVENT) {
+        const originalData = originalEvent.data as { deliveryId: string };
+        const delivery = await prisma.discordInteractionDelivery.findUnique({
+          where: { id: originalData.deliveryId },
+          select: {
+            execution: {
+              select: { id: true, workflowId: true, userId: true },
+            },
+          },
+        });
+
+        await prisma.$transaction([
+          prisma.discordInteractionDelivery.updateMany({
+            where: { id: originalData.deliveryId, errorCode: null },
+            data: { errorCode: "DISCORD_TRIGGER_EXECUTION_FAILED" },
+          }),
+          prisma.discordInteractionDelivery.updateMany({
+            where: { id: originalData.deliveryId },
+            data: { failedAt: new Date() },
+          }),
+        ]);
 
         if (delivery?.execution) {
           executionIdentity = {
@@ -270,6 +314,7 @@ export const executeWorkflow = inngest.createFunction(
     let triggerInput:
       | GoogleFormsWebhookPayload
       | NormalizedTelegramMessage
+      | NormalizedDiscordInteraction
       | undefined;
     let executionIdentity: {
       executionId: string;
@@ -482,6 +527,124 @@ export const executeWorkflow = inngest.createFunction(
         triggerNodeId: prepared.triggerNodeId,
       };
       triggerInput = normalizedTelegramMessageSchema.parse(prepared.payload);
+    } else if (event.name === DISCORD_INTERACTION_RECEIVED_EVENT) {
+      const prepared = await step.run("prepare-discord-execution", async () => {
+        const delivery = await prisma.discordInteractionDelivery.findUnique({
+          where: { id: event.data.deliveryId },
+          select: {
+            id: true,
+            payload: true,
+            execution: {
+              select: {
+                id: true,
+                workflowId: true,
+                userId: true,
+                triggerNodeId: true,
+              },
+            },
+            endpoint: {
+              select: {
+                enabled: true,
+                userId: true,
+                workflowId: true,
+                triggerNodeId: true,
+                credentialId: true,
+                credential: {
+                  select: { id: true, userId: true, provider: true },
+                },
+                workflow: {
+                  select: {
+                    id: true,
+                    userId: true,
+                    isActive: true,
+                    nodes: true,
+                  },
+                },
+              },
+            },
+          },
+        });
+
+        if (
+          !delivery ||
+          delivery.endpoint.workflowId !== event.data.workflowId ||
+          delivery.endpoint.triggerNodeId !== event.data.triggerNodeId
+        ) {
+          throw new Error("Discord Trigger delivery was not found.");
+        }
+
+        const configuration = delivery.endpoint;
+        const workflow = configuration.workflow;
+        const triggerNode = workflow.nodes.find(
+          (node) => node.id === configuration.triggerNodeId,
+        );
+        if (
+          !configuration.enabled ||
+          !workflow.isActive ||
+          workflow.userId !== configuration.userId ||
+          configuration.credential.id !== configuration.credentialId ||
+          configuration.credential.userId !== configuration.userId ||
+          configuration.credential.provider !== "DISCORD_APP"
+        ) {
+          throw new Error("Discord Trigger is inactive.");
+        }
+        if (!triggerNode || triggerNode.type !== NodeType.DISCORD_TRIGGER) {
+          throw new Error("Discord Trigger was not found.");
+        }
+
+        let execution = delivery.execution;
+        if (!execution) {
+          try {
+            execution = await prisma.workflowExecution.create({
+              data: {
+                workflowId: workflow.id,
+                userId: configuration.userId,
+                triggerNodeId: configuration.triggerNodeId,
+                discordInteractionId: delivery.id,
+                status: "PENDING",
+              },
+            });
+          } catch (error) {
+            if (
+              !(error instanceof Prisma.PrismaClientKnownRequestError) ||
+              error.code !== "P2002"
+            ) {
+              throw error;
+            }
+            execution = await prisma.workflowExecution.findUnique({
+              where: { discordInteractionId: delivery.id },
+            });
+            if (!execution) {
+              throw error;
+            }
+          }
+        }
+
+        await prisma.discordInteractionDelivery.update({
+          where: { id: delivery.id },
+          data: {
+            processingStartedAt: new Date(),
+            failedAt: null,
+            errorCode: null,
+          },
+        });
+
+        return {
+          executionId: execution.id,
+          workflowId: workflow.id,
+          userId: configuration.userId,
+          triggerNodeId: configuration.triggerNodeId,
+          payload: delivery.payload,
+        };
+      });
+
+      executionIdentity = {
+        executionId: prepared.executionId,
+        workflowId: prepared.workflowId,
+        userId: prepared.userId,
+        triggerNodeId: prepared.triggerNodeId,
+      };
+      triggerInput = normalizedDiscordInteractionSchema.parse(prepared.payload);
     } else {
       executionIdentity = event.data as {
         executionId: string;
@@ -826,6 +989,17 @@ export const executeWorkflow = inngest.createFunction(
     } else if (event.name === TELEGRAM_UPDATE_RECEIVED_EVENT) {
       await step.run("complete-telegram-delivery", () =>
         prisma.telegramWebhookUpdate.update({
+          where: { id: event.data.deliveryId },
+          data: {
+            completedAt: new Date(),
+            failedAt: null,
+            errorCode: null,
+          },
+        }),
+      );
+    } else if (event.name === DISCORD_INTERACTION_RECEIVED_EVENT) {
+      await step.run("complete-discord-delivery", () =>
+        prisma.discordInteractionDelivery.update({
           where: { id: event.data.deliveryId },
           data: {
             completedAt: new Date(),

@@ -11,4 +11,9 @@ export const credentialProviderDetails = {
     secretLabel: "Telegram Bot Token",
     namePlaceholder: "Customer Support Bot",
   },
+  [CredentialProvider.DISCORD_APP]: {
+    label: "Discord App",
+    secretLabel: "Discord Application Credentials",
+    namePlaceholder: "Support Discord App",
+  },
 } as const;

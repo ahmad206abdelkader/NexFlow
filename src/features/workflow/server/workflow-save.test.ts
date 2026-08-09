@@ -27,6 +27,16 @@ type StoredEdge = {
   toInput: string;
 };
 
+type StoredDiscordEndpoint = {
+  publicId: string;
+  enabled: boolean;
+  commandName: string;
+  userId: string;
+  workflowId: string;
+  triggerNodeId: string;
+  credentialId: string;
+};
+
 const workflow = (id: string, userId = "user-1") => ({
   id,
   name: id,
@@ -40,6 +50,7 @@ const createState = () => ({
   workflows: [workflow("workflow-1"), workflow("workflow-2")],
   nodes: [] as StoredNode[],
   edges: [] as StoredEdge[],
+  discordEndpoints: [] as StoredDiscordEndpoint[],
   credentialIds: new Set(["telegram-trigger", "telegram-send"]),
 });
 
@@ -156,6 +167,36 @@ const createTransaction = (state: ReturnType<typeof createState>) => {
     },
     googleFormsWebhook: { updateMany: async () => ({ count: 0 }) },
     telegramWebhook: { updateMany: async () => ({ count: 0 }) },
+    discordInteractionEndpoint: {
+      updateMany: async () => ({ count: 0 }),
+      upsert: async ({
+        where,
+        create,
+        update,
+      }: {
+        where: {
+          workflowId_triggerNodeId: {
+            workflowId: string;
+            triggerNodeId: string;
+          };
+        };
+        create: StoredDiscordEndpoint;
+        update: Partial<StoredDiscordEndpoint>;
+      }) => {
+        const identity = where.workflowId_triggerNodeId;
+        const existing = state.discordEndpoints.find(
+          (endpoint) =>
+            endpoint.workflowId === identity.workflowId &&
+            endpoint.triggerNodeId === identity.triggerNodeId,
+        );
+        if (existing) {
+          Object.assign(existing, update);
+          return existing;
+        }
+        state.discordEndpoints.push({ ...create });
+        return create;
+      },
+    },
   };
   return tx as unknown as Prisma.TransactionClient;
 };
@@ -385,6 +426,76 @@ describe("workflow graph synchronization", () => {
         state.nodes.find((item) => item.id === "send-1")?.data ?? {},
       ).some((key) => /token|secret/i.test(key)),
       false,
+    );
+  });
+
+  it("persists token-free Discord Trigger and Reply settings", async () => {
+    const state = createState();
+    state.credentialIds.add("discord-app");
+    const input: WorkflowUpdateInput = {
+      id: "workflow-1",
+      nodes: [
+        node("discord-trigger", NodeType.DISCORD_TRIGGER, {
+          variableName: "discord",
+          credentialId: "discord-app",
+          commandName: "ask",
+          ephemeral: false,
+        }),
+        node("discord-reply", NodeType.SEND_DISCORD_REPLY, {
+          variableName: "discordReply",
+          text: "{{aiText.text}}",
+        }),
+      ],
+      edges: [
+        {
+          id: "discord-edge",
+          source: "discord-trigger",
+          target: "discord-reply",
+        },
+      ],
+    };
+
+    await save(state, input);
+    const publicId = state.discordEndpoints[0]?.publicId;
+    await save(state, input);
+
+    const storedData = state.nodes.map((item) => item.data);
+    assert.equal(
+      JSON.stringify(storedData).toLowerCase().includes("token"),
+      false,
+    );
+    assert.deepEqual(
+      state.nodes.find((item) => item.id === "discord-trigger")?.data,
+      {
+        variableName: "discord",
+        credentialId: "discord-app",
+        commandName: "ask",
+        ephemeral: false,
+      },
+    );
+    assert.equal(state.discordEndpoints.length, 1);
+    assert.equal(state.discordEndpoints[0]?.publicId, publicId);
+    assert.equal(state.discordEndpoints[0]?.enabled, true);
+    assert.equal(state.discordEndpoints[0]?.commandName, "ask");
+  });
+
+  it("rejects Send Discord Reply without a Discord Trigger", () => {
+    const input = manualGraph();
+    input.nodes.push(
+      node("discord-reply", NodeType.SEND_DISCORD_REPLY, {
+        variableName: "discordReply",
+        text: "Hello",
+      }),
+    );
+    input.edges.push({
+      id: "discord-edge",
+      source: "http-1",
+      target: "discord-reply",
+    });
+
+    assert.throws(
+      () => validateWorkflowGraph(input.nodes, input.edges),
+      /Send Discord Reply requires a Discord Trigger/,
     );
   });
 });

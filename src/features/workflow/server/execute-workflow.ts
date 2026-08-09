@@ -1,5 +1,6 @@
 import { TRPCError } from "@trpc/server";
 import { isTriggerNodeType } from "@/config/node-types";
+import type { NormalizedDiscordInteraction } from "@/features/discord/schema";
 import { sanitizeExecutionError } from "@/features/executions/history/lib/presentation";
 import type { NormalizedTelegramMessage } from "@/features/telegram/schema";
 import type { GoogleFormsWebhookPayload } from "@/features/triggers/google-forms/schema";
@@ -40,7 +41,10 @@ type ExecuteWorkflowGraphOptions = {
   executionId?: string;
   userId?: string;
   triggerNodeId?: string;
-  triggerInput?: GoogleFormsWebhookPayload | NormalizedTelegramMessage;
+  triggerInput?:
+    | GoogleFormsWebhookPayload
+    | NormalizedTelegramMessage
+    | NormalizedDiscordInteraction;
   executeTrigger?: (
     node: WorkflowGraph["nodes"][number],
     execute: () => Promise<WorkflowNodeResult>,
@@ -125,6 +129,8 @@ export const getWorkflowExecutionErrorMessage = (error: unknown) => {
       "Google Forms trigger",
       "Telegram Trigger",
       "Send Telegram Message node",
+      "Discord Trigger",
+      "Send Discord Reply node",
     ];
 
     if (safePrefixes.some((prefix) => message.startsWith(prefix))) {

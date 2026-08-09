@@ -203,4 +203,46 @@ describe("credential operations", () => {
       CredentialNotFoundError,
     );
   });
+
+  it("encrypts structured Discord App credentials without returning their fields", async () => {
+    const { operations, records } = createHarness();
+    const created = await operations.create({
+      name: "Support Discord App",
+      provider: CredentialProvider.DISCORD_APP,
+      applicationId: "123456789012345678",
+      publicKey: "a".repeat(64),
+      userId: "owner",
+    });
+
+    assert.equal(created.provider, CredentialProvider.DISCORD_APP);
+    assert.equal(JSON.stringify(created).includes("123456789012345678"), false);
+    assert.match(
+      records[0]?.encryptedSecret ?? "",
+      /discord-app-v1.*123456789012345678/,
+    );
+
+    const originalCiphertext = records[0]?.encryptedSecret;
+    await operations.update({
+      id: created.id,
+      userId: "owner",
+      name: "Renamed Discord App",
+      secret: "",
+      applicationId: "",
+      publicKey: "",
+    });
+    assert.equal(records[0]?.encryptedSecret, originalCiphertext);
+
+    await operations.update({
+      id: created.id,
+      userId: "owner",
+      name: "Renamed Discord App",
+      secret: "",
+      applicationId: "987654321098765432",
+      publicKey: "b".repeat(64),
+    });
+    assert.match(
+      records[0]?.encryptedSecret ?? "",
+      /discord-app-v1.*987654321098765432/,
+    );
+  });
 });
