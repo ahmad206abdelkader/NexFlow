@@ -248,6 +248,24 @@ const manualGraph = (): WorkflowUpdateInput => ({
 });
 
 describe("workflow save validation", () => {
+  it("keeps normal saves strict while allowing credential-free template drafts", () => {
+    const telegramTrigger = node("trigger-1", NodeType.TELEGRAM_TRIGGER, {
+      variableName: "telegram",
+      credentialId: null,
+    });
+
+    assert.throws(
+      () => normalizeWorkflowNodes([telegramTrigger]),
+      /Telegram Trigger credential is required/,
+    );
+    assert.deepEqual(
+      normalizeWorkflowNodes([telegramTrigger], {
+        allowUnconfiguredCredentials: true,
+      })[0]?.data,
+      { variableName: "telegram", credentialId: null },
+    );
+  });
+
   it("rejects duplicate node IDs before database writes", () => {
     const input = manualGraph();
     input.nodes.push(node("http-1", NodeType.HTTP_REQUIST));

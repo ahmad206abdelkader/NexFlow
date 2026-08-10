@@ -10,7 +10,7 @@ describe("app sidebar navigation", () => {
   it("preserves the required main navigation order", () => {
     assert.deepEqual(
       mainNavigationItems.map((item) => item.title),
-      ["Dashboard", "Workflows", "Credentials", "Executions"],
+      ["Dashboard", "Workflows", "Templates", "Credentials", "Executions"],
     );
   });
 
