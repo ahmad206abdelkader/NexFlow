@@ -3,6 +3,7 @@ import {
   HistoryIcon,
   KeyIcon,
   LayoutDashboardIcon,
+  LayoutTemplateIcon,
 } from "lucide-react";
 
 export const mainNavigationItems = [
@@ -15,6 +16,11 @@ export const mainNavigationItems = [
     title: "Workflows",
     icon: FolderOpenIcon,
     url: "/workflows",
+  },
+  {
+    title: "Templates",
+    icon: LayoutTemplateIcon,
+    url: "/templates",
   },
   {
     title: "Credentials",

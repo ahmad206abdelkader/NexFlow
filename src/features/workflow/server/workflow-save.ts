@@ -11,6 +11,7 @@ import {
   sendTelegramMessageNodeDataSchema,
   telegramTriggerNodeDataSchema,
 } from "@/features/telegram/schema";
+import { googleFormsTriggerNodeDataSchema } from "@/features/triggers/google-forms/schema";
 import { NodeType, type Prisma, type Workflow } from "@/generated/prisma";
 
 const workflowNodeInputSchema = z.object({
@@ -63,8 +64,13 @@ export type WorkflowUpdateInput = z.infer<typeof workflowUpdateInputSchema>;
 export type WorkflowNodeInput = WorkflowUpdateInput["nodes"][number];
 export type WorkflowEdgeInput = WorkflowUpdateInput["edges"][number];
 
+type NormalizeWorkflowNodesOptions = {
+  allowUnconfiguredCredentials?: boolean;
+};
+
 export const normalizeWorkflowNodes = (
   nodes: WorkflowNodeInput[],
+  options: NormalizeWorkflowNodesOptions = {},
 ): WorkflowNodeInput[] =>
   nodes.map((node) => {
     const schema =
@@ -78,12 +84,24 @@ export const normalizeWorkflowNodes = (
               ? discordTriggerNodeDataSchema
               : node.type === NodeType.SEND_DISCORD_REPLY
                 ? sendDiscordReplyNodeDataSchema
-                : null;
+                : node.type === NodeType.googleFormsTrigger
+                  ? googleFormsTriggerNodeDataSchema
+                  : null;
     if (!schema) {
       return node;
     }
 
-    const parsed = schema.safeParse(node.data ?? {});
+    const isCredentialDraft =
+      options.allowUnconfiguredCredentials &&
+      (node.type === NodeType.TELEGRAM_TRIGGER ||
+        node.type === NodeType.SEND_TELEGRAM_MESSAGE ||
+        node.type === NodeType.DISCORD_TRIGGER) &&
+      (node.data as { credentialId?: unknown } | undefined)?.credentialId ===
+        null;
+    const dataToValidate = isCredentialDraft
+      ? { ...node.data, credentialId: node.id }
+      : (node.data ?? {});
+    const parsed = schema.safeParse(dataToValidate);
     if (!parsed.success) {
       throw new TRPCError({
         code: "BAD_REQUEST",
@@ -92,7 +110,12 @@ export const normalizeWorkflowNodes = (
           `${node.type} node settings are invalid.`,
       });
     }
-    return { ...node, data: parsed.data };
+    return {
+      ...node,
+      data: isCredentialDraft
+        ? { ...parsed.data, credentialId: null }
+        : parsed.data,
+    };
   });
 
 export const validateWorkflowGraph = (
