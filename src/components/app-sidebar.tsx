@@ -1,6 +1,7 @@
 "use client";
 
 import {
+  BookOpenIcon,
   CreditCardIcon,
   LogOutIcon,
   SettingsIcon,
@@ -28,7 +29,7 @@ import {
   mainNavigationItems,
 } from "./app-sidebar-navigation";
 
-const [settingsLabel, billingPortalLabel, signOutLabel] =
+const [settingsLabel, billingPortalLabel, docsLabel, signOutLabel] =
   accountNavigationOrder;
 
 const menuItems = [
@@ -115,6 +116,19 @@ export const AppSidebar = () => {
             >
               <CreditCardIcon className="h-4 w-4" />
               <span>{billingPortalLabel}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={docsLabel}
+              isActive={isSidebarItemActive(pathname, "/docs")}
+              asChild
+              className="gap-4 h-10 px-4"
+            >
+              <Link href="/docs" prefetch>
+                <BookOpenIcon className="h-4 w-4" />
+                <span>{docsLabel}</span>
+              </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
           <SidebarMenuItem>

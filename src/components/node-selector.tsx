@@ -3,7 +3,9 @@
 import { createId } from "@paralleldrive/cuid2";
 import { useReactFlow } from "@xyflow/react";
 import {
+  AtomIcon,
   BotIcon,
+  BrainCircuitIcon,
   GlobeIcon,
   MessageCircleIcon,
   MousePointerIcon,
@@ -14,6 +16,7 @@ import {
 import Image from "next/image";
 import { useCallback } from "react";
 import { toast } from "sonner";
+import { Badge } from "@/components/ui/badge";
 import {
   Sheet,
   SheetContent,
@@ -32,6 +35,13 @@ export type NodeTypeOption = {
   description: string;
   icon: React.ComponentType<{ className?: string }> | string;
 };
+
+type FutureNodeOption = Omit<NodeTypeOption, "type"> & {
+  id: string;
+  badge: "Coming Soon";
+};
+
+type NodeSelectorOption = NodeTypeOption | FutureNodeOption;
 const triggerNodes: NodeTypeOption[] = [
   {
     type: NodeType.DISCORD_TRIGGER,
@@ -61,7 +71,7 @@ const triggerNodes: NodeTypeOption[] = [
   },
 ];
 
-const executionNodes: NodeTypeOption[] = [
+const executionNodes: NodeSelectorOption[] = [
   {
     type: NodeType.SEND_DISCORD_REPLY,
     label: "Send Discord Reply",
@@ -81,6 +91,20 @@ const executionNodes: NodeTypeOption[] = [
     icon: SparklesIcon,
   },
   {
+    id: "openai-text-generation",
+    label: "OpenAI Text Generation",
+    description: "Generate text using OpenAI models — planned integration.",
+    icon: AtomIcon,
+    badge: "Coming Soon",
+  },
+  {
+    id: "claude-text-generation",
+    label: "Claude Text Generation",
+    description: "Generate text using Anthropic Claude — planned integration.",
+    icon: BrainCircuitIcon,
+    badge: "Coming Soon",
+  },
+  {
     type: NodeType.HTTP_REQUIST,
     label: "HTTP Request",
     description: "Makes an HTTP request",
@@ -98,16 +122,22 @@ function NodeOption({
   option,
   onSelect,
 }: {
-  option: NodeTypeOption;
+  option: NodeSelectorOption;
   onSelect: (option: NodeTypeOption) => void;
 }) {
   const Icon = option.icon;
+  const isFutureNode = "id" in option;
 
   return (
     <button
       type="button"
-      className="h-auto w-full cursor-pointer border-l-2 border-transparent px-4 py-5 text-left hover:border-l-primary"
-      onClick={() => onSelect(option)}
+      className="h-auto w-full cursor-pointer border-l-2 border-transparent px-4 py-5 text-left hover:border-l-primary disabled:cursor-not-allowed disabled:opacity-60 disabled:hover:border-l-transparent"
+      disabled={isFutureNode}
+      onClick={() => {
+        if (!isFutureNode) {
+          onSelect(option);
+        }
+      }}
     >
       <span className="flex w-full items-center gap-6 overflow-hidden">
         {typeof Icon === "string" ? (
@@ -122,8 +152,11 @@ function NodeOption({
         ) : (
           <Icon className="size-5" aria-hidden="true" />
         )}
-        <span className="flex flex-col items-start">
-          <span className="text-sm font-medium">{option.label}</span>
+        <span className="flex min-w-0 flex-1 flex-col items-start">
+          <span className="flex w-full items-center justify-between gap-3">
+            <span className="text-sm font-medium">{option.label}</span>
+            {isFutureNode && <Badge variant="secondary">{option.badge}</Badge>}
+          </span>
           <span className="text-xs text-muted-foreground">
             {option.description}
           </span>
@@ -210,7 +243,7 @@ export function NodeSelector({
         <div>
           {executionNodes.map((nodeType) => (
             <NodeOption
-              key={nodeType.type}
+              key={"id" in nodeType ? nodeType.id : nodeType.type}
               option={nodeType}
               onSelect={handleNodeSelect}
             />

@@ -14,15 +14,20 @@ describe("app sidebar navigation", () => {
     );
   });
 
-  it("places Settings directly above Billing Portal and keeps Sign out last", () => {
+  it("places Docs directly above Sign out and preserves account navigation order", () => {
     assert.deepEqual(accountNavigationOrder, [
       "Settings",
       "Billing Portal",
+      "Docs",
       "Sign out",
     ]);
     assert.equal(
       accountNavigationOrder.indexOf("Settings") + 1,
       accountNavigationOrder.indexOf("Billing Portal"),
+    );
+    assert.equal(
+      accountNavigationOrder.indexOf("Docs") + 1,
+      accountNavigationOrder.indexOf("Sign out"),
     );
   });
 
