@@ -38,6 +38,7 @@ export const accountNavigationOrder = [
   "Settings",
   "Billing Portal",
   "Docs",
+  "Support",
   "Sign out",
 ] as const;
 

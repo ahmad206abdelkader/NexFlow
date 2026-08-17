@@ -14,11 +14,12 @@ describe("app sidebar navigation", () => {
     );
   });
 
-  it("places Docs directly above Sign out and preserves account navigation order", () => {
+  it("places Support directly above Sign out and preserves account navigation order", () => {
     assert.deepEqual(accountNavigationOrder, [
       "Settings",
       "Billing Portal",
       "Docs",
+      "Support",
       "Sign out",
     ]);
     assert.equal(
@@ -26,7 +27,7 @@ describe("app sidebar navigation", () => {
       accountNavigationOrder.indexOf("Billing Portal"),
     );
     assert.equal(
-      accountNavigationOrder.indexOf("Docs") + 1,
+      accountNavigationOrder.indexOf("Support") + 1,
       accountNavigationOrder.indexOf("Sign out"),
     );
   });

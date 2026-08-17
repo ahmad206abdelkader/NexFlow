@@ -3,6 +3,7 @@
 import {
   BookOpenIcon,
   CreditCardIcon,
+  LifeBuoyIcon,
   LogOutIcon,
   SettingsIcon,
   StarIcon,
@@ -29,8 +30,13 @@ import {
   mainNavigationItems,
 } from "./app-sidebar-navigation";
 
-const [settingsLabel, billingPortalLabel, docsLabel, signOutLabel] =
-  accountNavigationOrder;
+const [
+  settingsLabel,
+  billingPortalLabel,
+  docsLabel,
+  supportLabel,
+  signOutLabel,
+] = accountNavigationOrder;
 
 const menuItems = [
   {
@@ -128,6 +134,19 @@ export const AppSidebar = () => {
               <Link href="/docs" prefetch>
                 <BookOpenIcon className="h-4 w-4" />
                 <span>{docsLabel}</span>
+              </Link>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+          <SidebarMenuItem>
+            <SidebarMenuButton
+              tooltip={supportLabel}
+              isActive={isSidebarItemActive(pathname, "/support")}
+              asChild
+              className="gap-4 h-10 px-4"
+            >
+              <Link href="/support" prefetch>
+                <LifeBuoyIcon className="h-4 w-4" />
+                <span>{supportLabel}</span>
               </Link>
             </SidebarMenuButton>
           </SidebarMenuItem>
